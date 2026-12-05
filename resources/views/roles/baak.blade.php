@@ -782,8 +782,7 @@
                     <tr>
                         <th>Kode</th>
                         <th>Nama Ruangan</th>
-                        <th>Lokasi</th>
-                        <th>Kapasitas</th>
+                        <th>Lokasi &amp; Kapasitas</th>
                         <th>Status ({{ $selectedDate }})</th>
                         <th style="text-align:right;">Aksi</th>
                     </tr>
@@ -807,10 +806,8 @@
                                 <div class="table-sub">{{ $r->room_type }}</div>
                             </td>
                             <td>
-                                <span class="table-primary" style="white-space:nowrap;">{{ $isTi ? 'Lab TI' : 'Gedung GKT' }} · Lt. {{ $r->floor }}</span>
-                            </td>
-                            <td>
-                                <span class="table-sub" style="margin-top:0; font-size:12.5px; white-space:nowrap;">{{ $r->capacity }} {{ $isTi ? 'PC' : 'Kursi' }}</span>
+                                <div class="table-primary" style="white-space:nowrap;">{{ $isTi ? 'Lab TI' : 'Gedung GKT' }} · Lt. {{ $r->floor }}</div>
+                                <div class="table-sub">{{ $r->capacity }} {{ $isTi ? 'PC' : 'Kursi' }}</div>
                             </td>
                             <td>
                                 <span class="room-status-pill is-{{ $stateTone }}">

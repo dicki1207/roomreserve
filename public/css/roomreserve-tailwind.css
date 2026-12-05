@@ -6066,3 +6066,283 @@ table.rr-table.baak-rooms-table td {
         padding: 14px 15px 18px;
     }
 }
+
+
+/* ==========================================================================
+   KALENDER AGENDA TERSTRUKTUR 4 KOLOM (SEJAJAR HEADER, ANTI-TABRAKAN DI SEMUA LEBAR)
+   ========================================================================== */
+.cal-shell {
+    container-type: inline-size;
+    container-name: cal-shell;
+}
+
+.cal-shell-body.is-flush-agenda {
+    padding: 0;
+    background: #ffffff;
+}
+
+.cal-agenda-header {
+    display: grid;
+    grid-template-columns: 132px minmax(190px, 1.35fr) minmax(190px, 0.95fr) 106px;
+    gap: 16px;
+    align-items: center;
+    padding: 10px 22px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    color: #64748b;
+}
+
+.cal-agenda-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.cal-agenda-row {
+    display: grid;
+    grid-template-columns: 132px minmax(190px, 1.35fr) minmax(190px, 0.95fr) 106px;
+    gap: 16px;
+    align-items: center;
+    padding: 16px 22px;
+    background: #ffffff;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.15s ease;
+}
+
+.cal-agenda-row:last-child {
+    border-bottom: none;
+}
+
+.cal-agenda-row:hover {
+    background: #f8fafc;
+}
+
+.cal-agenda-time {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.cal-agenda-clock {
+    font-family: var(--font-heading);
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.cal-agenda-dur {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.cal-agenda-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cal-agenda-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cal-agenda-title {
+    font-family: var(--font-heading);
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+    margin: 0;
+    word-break: break-word;
+}
+
+.cal-agenda-ref {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+}
+
+.cal-agenda-people {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 7px;
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.cal-agenda-people strong {
+    color: #334155;
+    font-weight: 600;
+}
+
+.cal-agenda-room {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cal-agenda-room-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.cal-agenda-floor {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.cal-agenda-room-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #334155;
+    line-height: 1.35;
+}
+
+.cal-agenda-status {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.res-status.is-kuliah { color: #1d4ed8; }
+.res-status.is-kuliah i { background: #2563eb; }
+
+/* Dark Mode — Agenda Terstruktur */
+[data-theme="dark"] .cal-shell-body.is-flush-agenda,
+[data-theme="dark"] .cal-agenda-row {
+    background: #111d33;
+}
+
+[data-theme="dark"] .cal-agenda-header {
+    background: #0d182b;
+    border-bottom-color: #213454;
+    color: #8fa5c4;
+}
+
+[data-theme="dark"] .cal-agenda-row {
+    border-bottom-color: #1c2e4d;
+}
+
+[data-theme="dark"] .cal-agenda-row:hover {
+    background: rgba(30, 50, 84, 0.42);
+}
+
+[data-theme="dark"] .cal-agenda-clock,
+[data-theme="dark"] .cal-agenda-title {
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .cal-agenda-dur,
+[data-theme="dark"] .cal-agenda-people,
+[data-theme="dark"] .cal-agenda-floor {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .cal-agenda-ref {
+    color: #7c93b5;
+}
+
+[data-theme="dark"] .cal-agenda-people strong,
+[data-theme="dark"] .cal-agenda-room-name {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .res-status.is-kuliah { color: #93c5fd; }
+[data-theme="dark"] .res-status.is-kuliah i { background: #60a5fa; }
+
+@container cal-shell (max-width: 780px) {
+    .cal-agenda-header {
+        display: none;
+    }
+    .cal-agenda-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px 12px;
+        padding: 15px 18px;
+    }
+    .cal-agenda-time {
+        grid-column: 1;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .cal-agenda-status {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    .cal-agenda-main {
+        grid-column: 1 / -1;
+    }
+    .cal-agenda-room {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        padding-top: 8px;
+        margin-top: 2px;
+        border-top: 1px solid #f1f5f9;
+    }
+    [data-theme="dark"] .cal-agenda-room {
+        border-top-color: #1c2e4d;
+    }
+}
+
+@media (max-width: 860px) {
+    .cal-agenda-header {
+        display: none;
+    }
+    .cal-agenda-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px 12px;
+        padding: 14px 16px;
+    }
+    .cal-agenda-time {
+        grid-column: 1;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .cal-agenda-status {
+        grid-column: 2;
+        grid-row: 1;
+    }
+    .cal-agenda-main {
+        grid-column: 1 / -1;
+    }
+    .cal-agenda-room {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        padding-top: 8px;
+        margin-top: 2px;
+        border-top: 1px solid #f1f5f9;
+    }
+    [data-theme="dark"] .cal-agenda-room {
+        border-top-color: #1c2e4d;
+    }
+}

@@ -22,7 +22,7 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="{{ asset('css/roomreserve-tailwind.css') }}?v=30">
+    <link rel="stylesheet" href="{{ asset('css/roomreserve-tailwind.css') }}?v=32">
 </head>
 <body>
 

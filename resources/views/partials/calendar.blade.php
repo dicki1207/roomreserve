@@ -25,6 +25,21 @@
         ->sortBy('start_time')
         ->values();
 
+    $formatDuration = function (?string $start, ?string $end): string {
+        if (empty($start) || empty($end) || !str_contains($start, ':') || !str_contains($end, ':')) {
+            return '';
+        }
+        [$sh, $sm] = array_map('intval', explode(':', $start));
+        [$eh, $em] = array_map('intval', explode(':', $end));
+        $mins = ($eh * 60 + $em) - ($sh * 60 + $sm);
+        if ($mins <= 0) return '';
+        $h = intdiv($mins, 60);
+        $m = $mins % 60;
+        if ($h > 0 && $m > 0) return "{$h} jam {$m} mnt";
+        if ($h > 0) return "{$h} jam";
+        return "{$m} mnt";
+    };
+
     // Gabungkan semua agenda harian secara kronologis berdasarkan jam mulai
     $timelineItems = collect();
     foreach ($calendarSchedules as $cs) {
@@ -32,9 +47,11 @@
             'kind'      => 'kuliah',
             'start'     => $cs->start_time,
             'end'       => $cs->end_time,
+            'duration'  => $formatDuration($cs->start_time, $cs->end_time),
             'room'      => $cs->room,
             'title'     => $cs->course_name,
-            'subtitle'  => $cs->lecturer?->full_name ?? 'Dosen Pengampu',
+            'actor'     => $cs->lecturer?->full_name ?? 'Dosen Pengampu',
+            'actorLbl'  => 'Dosen',
             'extra'     => !empty($cs->class_name) ? 'Kelas ' . $cs->class_name : null,
             'badge'     => 'Perkuliahan',
             'approver'  => null,
@@ -45,10 +62,12 @@
             'kind'      => 'peminjaman',
             'start'     => $res->start_time,
             'end'       => $res->end_time,
+            'duration'  => $formatDuration($res->start_time, $res->end_time),
             'room'      => $res->room,
             'title'     => $res->purpose,
-            'subtitle'  => 'Peminjam: ' . ($res->requester?->full_name ?? '-'),
-            'extra'     => null,
+            'actor'     => $res->requester?->full_name ?? '-',
+            'actorLbl'  => 'Peminjam',
+            'extra'     => '#RR-' . $res->id,
             'badge'     => 'Disetujui',
             'approver'  => $res->approval?->approver?->full_name ?? $res->approval?->approver_type ?? null,
         ]);
@@ -79,7 +98,7 @@
     $canQuickReserve = auth()->check() && in_array(auth()->user()->role, ['mahasiswa', 'dosen'], true);
 @endphp
 
-<!-- PANEL KALENDER TERPADU (1 KESATUAN UTUH TANPA CELAH KOTAK TERPISAH) -->
+<!-- PANEL KALENDER TERPADU -->
 <section class="cal-shell">
     <div class="cal-shell-head">
         <div class="cal-toolbar-top">
@@ -151,54 +170,69 @@
         </div>
     </div>
 
-    <!-- ISI AGENDA HARIAN (MENYATU RAPI DI DALAM PANEL KALENDER) -->
-    <div class="cal-shell-body">
+    <!-- DAFTAR AGENDA HARIAN TERSTRUKTUR (FLUSH, SEJAJAR DENGAN HEADER, ZERO CELAH) -->
+    <div class="cal-shell-body {{ $timelineItems->isNotEmpty() ? 'is-flush-agenda' : '' }}">
         @if($timelineItems->isNotEmpty())
-            <div class="cal-timeline" id="cal-timeline-list">
+            <div class="cal-agenda-header" aria-hidden="true">
+                <span>Waktu</span>
+                <span>Kegiatan &amp; Penanggung Jawab</span>
+                <span>Ruangan</span>
+                <span style="text-align:right;">Status</span>
+            </div>
+
+            <div class="cal-agenda-list" id="cal-timeline-list">
                 @foreach($timelineItems as $ev)
                     @php
                         $isTiRoom = $ev['room']?->building?->name === 'TI';
                     @endphp
-                    <article class="cal-event-card is-{{ $ev['kind'] }}" data-kind="{{ $ev['kind'] }}">
-                        <div class="cal-event-time">
-                            <span class="cal-time-start">{{ $ev['start'] }}</span>
-                            <span class="cal-time-end">{{ $ev['end'] }} WIB</span>
+                    <article class="cal-agenda-row is-{{ $ev['kind'] }}" data-kind="{{ $ev['kind'] }}">
+                        <!-- 1. WAKTU & DURASI (RATA KIRI SEJAJAR HEADER) -->
+                        <div class="cal-agenda-time">
+                            <div class="cal-agenda-clock">{{ $ev['start'] }} – {{ $ev['end'] }}</div>
+                            <div class="cal-agenda-dur">{{ !empty($ev['duration']) ? 'WIB · ' . $ev['duration'] : 'WIB' }}</div>
                         </div>
 
-                        <div class="cal-event-accent" aria-hidden="true"></div>
+                        <!-- 2. KEGIATAN & PEMINJAM / DOSEN -->
+                        <div class="cal-agenda-main">
+                            <div class="cal-agenda-title-row">
+                                <h3 class="cal-agenda-title">{{ $ev['title'] }}</h3>
+                                @if(!empty($ev['extra']))
+                                    <span class="cal-agenda-ref">{{ $ev['extra'] }}</span>
+                                @endif
+                            </div>
+                            <div class="cal-agenda-people">
+                                <span>{{ $ev['actorLbl'] }}: <strong>{{ $ev['actor'] }}</strong></span>
+                                @if(!empty($ev['approver']))
+                                    <span class="cal-meta-sep">·</span>
+                                    <span>Disetujui {{ $ev['approver'] }}</span>
+                                @endif
+                            </div>
+                        </div>
 
-                        <div class="cal-event-body">
-                            <div class="cal-event-top">
+                        <!-- 3. RUANGAN & LANTAI -->
+                        <div class="cal-agenda-room">
+                            <div class="cal-agenda-room-top">
                                 <span class="room-code-chip {{ $isTiRoom ? 'is-ti' : 'is-gkt' }}">
                                     {{ $ev['room']?->room_code ?? '-' }}
                                 </span>
-                                @if(!empty($ev['extra']))
-                                    <span class="cal-class-chip">{{ $ev['extra'] }}</span>
-                                @endif
-                                <span class="cal-room-label">{{ $ev['room']?->room_name ?? '' }}</span>
-                            </div>
-
-                            <h3 class="cal-event-title">{{ $ev['title'] }}</h3>
-
-                            <div class="cal-event-meta">
-                                <span>{{ $ev['subtitle'] }}</span>
-                                @if(!empty($ev['approver']))
-                                    <span class="cal-meta-sep">·</span>
-                                    <span>Disetujui: <strong>{{ $ev['approver'] }}</strong></span>
+                                @if($ev['room'])
+                                    <span class="cal-agenda-floor">Lt. {{ $ev['room']->floor }} · {{ $isTiRoom ? 'Lab TI' : 'GKT' }}</span>
                                 @endif
                             </div>
+                            <div class="cal-agenda-room-name">{{ $ev['room']?->room_name ?? '-' }}</div>
                         </div>
 
-                        <div class="cal-event-status">
-                            <span class="res-status is-{{ $ev['kind'] === 'kuliah' ? 'neutral' : 'approved' }}">
-                                <i style="{{ $ev['kind'] === 'kuliah' ? 'background:#2563eb;' : '' }}"></i>{{ $ev['badge'] }}
+                        <!-- 4. STATUS -->
+                        <div class="cal-agenda-status">
+                            <span class="res-status is-{{ $ev['kind'] === 'kuliah' ? 'kuliah' : 'approved' }}">
+                                <i></i>{{ $ev['badge'] }}
                             </span>
                         </div>
                     </article>
                 @endforeach
             </div>
 
-            <div id="cal-filter-empty" class="empty-state hidden" style="min-height:140px;">
+            <div id="cal-filter-empty" class="cal-empty-inline hidden">
                 <div class="empty-state-icon" aria-hidden="true">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 </div>
@@ -250,13 +284,16 @@ function filterCalendar(kind) {
     });
     updateCalSegIndicator(true);
 
-    const cards = document.querySelectorAll('#cal-timeline-list .cal-event-card');
+    const rows = document.querySelectorAll('#cal-timeline-list .cal-agenda-row');
     let visible = 0;
-    cards.forEach(card => {
-        const show = (kind === 'ALL' || card.dataset.kind === kind);
-        card.classList.toggle('hidden', !show);
+    rows.forEach(row => {
+        const show = (kind === 'ALL' || row.dataset.kind === kind);
+        row.classList.toggle('hidden', !show);
         if (show) visible++;
     });
+
+    const header = document.querySelector('.cal-agenda-header');
+    if (header) header.classList.toggle('hidden', visible === 0);
 
     const emptyBox = document.getElementById('cal-filter-empty');
     if (emptyBox) emptyBox.classList.toggle('hidden', visible > 0);
