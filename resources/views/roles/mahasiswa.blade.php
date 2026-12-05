@@ -3,42 +3,7 @@
 @section('title', 'Dashboard Mahasiswa')
 
 @section('content')
-<div class="stats-grid">
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Total Pengajuan</div>
-            <div class="stat-value">{{ $myReservations->count() }}</div>
-        </div>
-        <div class="stat-icon">∑</div>
-    </div>
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Menunggu Persetujuan</div>
-            <div class="stat-value">
-                {{ $myReservations->filter(fn($r) => str_starts_with($r->status, 'MENUNGGU'))->count() }}
-            </div>
-        </div>
-        <div class="stat-icon">⏳</div>
-    </div>
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Disetujui</div>
-            <div class="stat-value">
-                {{ $myReservations->where('status', 'DISETUJUI')->count() }}
-            </div>
-        </div>
-        <div class="stat-icon">✓</div>
-    </div>
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Ditolak</div>
-            <div class="stat-value">
-                {{ $myReservations->where('status', 'DITOLAK')->count() }}
-            </div>
-        </div>
-        <div class="stat-icon">✕</div>
-    </div>
-</div>
+@include('partials.campus_hero')
 
 @if($tab === 'rooms')
     @include('partials.rooms_grid', [
@@ -48,67 +13,79 @@
 @elseif($tab === 'calendar')
     @include('partials.calendar')
 @else
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Total Pengajuan</div>
+                <div class="stat-value">{{ $myReservations->count() }}</div>
+            </div>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="M12 11h4"></path><path d="M12 16h4"></path><path d="M8 11h.01"></path><path d="M8 16h.01"></path></svg>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Menunggu Persetujuan</div>
+                <div class="stat-value">
+                    {{ $myReservations->filter(fn($r) => str_starts_with($r->status, 'MENUNGGU'))->count() }}
+                </div>
+            </div>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Disetujui</div>
+                <div class="stat-value">
+                    {{ $myReservations->where('status', 'DISETUJUI')->count() }}
+                </div>
+            </div>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Ditolak</div>
+                <div class="stat-value">
+                    {{ $myReservations->where('status', 'DITOLAK')->count() }}
+                </div>
+            </div>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+            </div>
+        </div>
+    </div>
+
     <div class="grid-main-side">
         <div class="card">
             <div class="card-header">
-                <div class="card-title">Riwayat Pengajuan Peminjaman</div>
-                <button type="button" onclick="openReserveModal()" class="btn btn-navy" style="font-size:12px; padding:6px 12px;">+ Buat Pengajuan</button>
+                <div>
+                    <div class="card-title">Riwayat Pengajuan Peminjaman</div>
+                    <div class="card-subtitle">Pantau status persetujuan ruang kelas GKT dan Laboratorium TI Anda.</div>
+                </div>
+                <button type="button" onclick="openReserveModal()" class="btn btn-navy btn-sm">+ Buat Pengajuan</button>
             </div>
             <div class="card-body">
-                @forelse($myReservations as $res)
-                    <div class="item-box">
-                        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                            <div style="display:flex; gap:6px; align-items:center;">
-                                <span class="badge badge-navy">#RR-{{ $res->id }}</span>
-                                <span class="badge badge-royal">{{ $res->room->room_code }}</span>
-                                <strong style="color:#0f172a;">{{ $res->room->room_name }}</strong>
-                            </div>
-                            @if($res->status === 'DISETUJUI')
-                                <span class="badge badge-emerald">Disetujui</span>
-                            @elseif($res->status === 'DITOLAK')
-                                <span class="badge badge-rose">Ditolak</span>
-                            @else
-                                <span class="badge badge-amber">{{ str_replace('_', ' ', $res->status) }}</span>
-                            @endif
-                        </div>
-
-                        <div style="font-weight:500; color:#1e293b; margin-bottom:4px;">{{ $res->purpose }}</div>
-                        <div style="font-size:12px; color:#64748b; margin-bottom:6px;">
-                            {{ $res->reservation_date }} ({{ $res->start_time }}–{{ $res->end_time }} WIB) •
-                            Tujuan: <strong>{{ $res->approval?->approver?->full_name ?? $res->approval?->approver_type ?? '-' }}</strong>
-                        </div>
-
-                        @if($res->status === 'DITOLAK' && !empty($res->approval?->notes))
-                            <div class="reason-box rejected">
-                                <strong>Alasan Penolakan:</strong> {{ $res->approval->notes }}
-                            </div>
-                        @elseif($res->status === 'DISETUJUI' && !empty($res->approval?->notes))
-                            <div class="reason-box approved">
-                                <strong>Catatan:</strong> {{ $res->approval->notes }}
-                            </div>
-                        @endif
-
-                        {{-- Fitur CRUD: Update & Delete hanya jika masih berstatus MENUNGGU --}}
-                        @if(str_starts_with($res->status, 'MENUNGGU'))
-                            <div style="display:flex; gap:8px; margin-top:10px; padding-top:8px; border-top:1px dashed #e2e8f0;">
-                                <button type="button"
-                                        onclick="openEditReserveModal({{ $res->id }}, {{ $res->room_id }}, '{{ $res->reservation_date }}', '{{ $res->start_time }}', '{{ $res->end_time }}', '{{ addslashes($res->purpose) }}')"
-                                        class="btn btn-slate" style="padding:4px 10px; font-size:11.5px;">
-                                    Edit Pengajuan
-                                </button>
-                                <form method="POST" action="{{ route('mahasiswa.reservations.destroy', $res->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan pengajuan peminjaman ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-rose" style="padding:4px 10px; font-size:11.5px;">
-                                        Batalkan Pengajuan
-                                    </button>
-                                </form>
-                            </div>
-                        @endif
+                @if($myReservations->isNotEmpty())
+                    <div class="res-list">
+                        @foreach($myReservations as $res)
+                            @include('partials.reservation_card', [
+                                'item' => $res,
+                                'mode' => 'requester',
+                                'deleteRouteName' => 'mahasiswa.reservations.destroy',
+                            ])
+                        @endforeach
                     </div>
-                @empty
-                    <p style="color:#64748b;">Belum ada pengajuan peminjaman ruangan.</p>
-                @endforelse
+                @else
+                    <div class="empty-state">
+                        <div class="empty-state-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg>
+                        </div>
+                        <p class="empty-state-text">Belum ada pengajuan peminjaman ruangan. Klik tombol <strong>+ Buat Pengajuan</strong> untuk mulai meminjam.</p>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -116,32 +93,37 @@
             <div class="card-header" style="flex-wrap:wrap; gap:8px;">
                 <div>
                     <div class="card-title">Jadwal Kuliah GKT &amp; Lab</div>
-                    <div style="font-size:11.5px; color:#64748b; margin-top:1px;">
-                        Tanggal <strong>{{ $selectedDate }}</strong> @if($isToday) (Hari Ini) @endif
+                    <div class="card-subtitle">
+                        Tanggal <strong>{{ $selectedDate }}</strong> @if($isToday) · Hari Ini @endif
                     </div>
                 </div>
-                <form method="GET" action="{{ route('role.mahasiswa') }}" style="display:flex; gap:5px; align-items:center;">
+                <form method="GET" action="{{ route('role.mahasiswa') }}" class="mini-date-form">
                     <input type="hidden" name="tab" value="dashboard">
-                    <input type="date" name="date" value="{{ $selectedDate }}" onchange="this.form.submit()" class="form-control" style="padding:4px 8px; font-size:11.5px; width:auto;">
+                    <input type="date" name="date" value="{{ $selectedDate }}" onchange="this.form.submit()" class="form-control mini-date-input" aria-label="Pilih tanggal jadwal kuliah">
                     @if(!$isToday)
-                        <a href="{{ route('role.mahasiswa') }}" class="btn btn-slate" style="padding:4px 8px; font-size:11px;">Hari Ini</a>
+                        <a href="{{ route('role.mahasiswa') }}" class="btn btn-ghost btn-xs">Hari Ini</a>
                     @endif
                 </form>
             </div>
             <div class="card-body">
                 @forelse($dailySchedules as $cs)
-                    <div style="padding:11px 12px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px; font-size:12.5px; background:#f8fafc;">
-                        <div style="display:flex; justify-content:space-between; font-weight:600; color:#0f172a; margin-bottom:2px;">
-                            <span>{{ $cs->room->room_code }}</span>
-                            <span style="color:#475569;">{{ $cs->start_time }}–{{ $cs->end_time }} WIB</span>
+                    <div class="mini-schedule-card">
+                        <div class="mini-schedule-head">
+                            <span class="room-code-chip {{ $cs->room->building->name === 'TI' ? 'is-ti' : 'is-gkt' }}">{{ $cs->room->room_code }}</span>
+                            <span class="mini-schedule-time">{{ $cs->start_time }}–{{ $cs->end_time }} WIB</span>
                         </div>
-                        <div style="font-weight:500; color:#1e293b;">
-                            {{ $cs->course_name }}@if(!empty($cs->class_name)) ({{ $cs->class_name }})@endif
+                        <div class="mini-schedule-title">
+                            {{ $cs->course_name }}@if(!empty($cs->class_name)) · {{ $cs->class_name }}@endif
                         </div>
-                        <div style="color:#64748b; font-size:11.5px;">{{ $cs->lecturer->full_name }} • {{ $cs->schedule_date }}</div>
+                        <div class="mini-schedule-sub">{{ $cs->lecturer->full_name }}</div>
                     </div>
                 @empty
-                    <p style="color:#64748b; font-size:12.5px;">Tidak ada jadwal perkuliahan pada tanggal {{ $selectedDate }}.</p>
+                    <div class="empty-state">
+                        <div class="empty-state-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        </div>
+                        <p class="empty-state-text">Tidak ada jadwal perkuliahan pada tanggal {{ $selectedDate }}.</p>
+                    </div>
                 @endforelse
             </div>
         </div>
@@ -153,7 +135,9 @@
     <div class="modal-card">
         <div class="card-header">
             <div class="card-title">Edit Pengajuan Peminjaman</div>
-            <button type="button" onclick="closeEditReserveModal()" style="color:#64748b; font-size:18px;">✕</button>
+            <button type="button" onclick="closeEditReserveModal()" class="modal-close-btn" aria-label="Tutup">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
         </div>
 
         <form id="edit-reserve-form" method="POST" action="" class="card-body">
@@ -195,7 +179,7 @@
                 <textarea name="purpose" id="edit-modal-purpose" rows="3" required class="form-control"></textarea>
             </div>
 
-            <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:12px; border-top:1px solid #e2e8f0;">
+            <div class="modal-footer">
                 <button type="button" onclick="closeEditReserveModal()" class="btn btn-slate">Batal</button>
                 <button type="submit" class="btn btn-navy">Simpan Perubahan</button>
             </div>
@@ -212,12 +196,11 @@ function openEditReserveModal(id, roomId, date, start, end, purpose) {
     document.getElementById('edit-modal-date').value = date;
     document.getElementById('edit-modal-start').value = start;
     document.getElementById('edit-modal-end').value = end;
-    document.getElementById('edit-modal-purpose').value = purpose;
+    document.getElementById('edit-modal-purpose').value = purpose || '';
     modal.classList.add('show');
 }
 function closeEditReserveModal() {
-    const modal = document.getElementById('edit-reserve-modal');
-    modal.classList.remove('show');
+    document.getElementById('edit-reserve-modal').classList.remove('show');
 }
 </script>
 @endsection

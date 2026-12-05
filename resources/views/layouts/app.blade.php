@@ -8,7 +8,21 @@
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
     <link rel="apple-touch-icon" href="{{ asset('images/logo-icon.png') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('css/roomreserve-tailwind.css') }}?v=14">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('rr_theme');
+                var theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
+                document.documentElement.setAttribute('data-theme', theme);
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ asset('css/roomreserve-tailwind.css') }}?v=30">
 </head>
 <body>
 
@@ -34,7 +48,8 @@
                         <a href="{{ route($roleRoute) }}" class="brand-box">
                             <img src="{{ asset('images/logo-icon.png') }}?v=2" alt="RoomReserve" style="width:38px; height:38px; object-fit:contain; flex-shrink:0;">
                             <div style="min-width:0;">
-                                <img src="{{ asset('images/logo-wordmark.png') }}?v=2" alt="RoomReserve" style="height:20px; width:auto; display:block; margin-bottom:2px;">
+                                <img src="{{ asset('images/logo-wordmark.png') }}?v=2" alt="RoomReserve" class="logo-wordmark-light" style="height:20px; width:auto; margin-bottom:2px;">
+                                <img src="{{ asset('images/logo-wordmark-dark.png') }}?v=2" alt="RoomReserve" class="logo-wordmark-dark" style="height:20px; width:auto; margin-bottom:2px;">
                                 <div class="brand-sub">GKT &amp; Laboratorium TI</div>
                             </div>
                         </a>
@@ -57,7 +72,7 @@
                                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>
                                     <span>Daftar Ruangan</span>
                                 </span>
-                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 18 }}</span>
+                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 24 }}</span>
                             </a>
                             <a href="{{ route('role.mahasiswa', ['tab' => 'calendar']) }}"
                                class="nav-link {{ ($tab ?? '') === 'calendar' ? 'active' : '' }}">
@@ -74,7 +89,7 @@
                                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>
                                     <span>Daftar Ruangan</span>
                                 </span>
-                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 18 }}</span>
+                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 24 }}</span>
                             </a>
                             <a href="{{ route('role.dosen', ['tab' => 'calendar']) }}"
                                class="nav-link {{ ($tab ?? '') === 'calendar' ? 'active' : '' }}">
@@ -91,7 +106,7 @@
                                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path></svg>
                                     <span>Daftar Ruangan</span>
                                 </span>
-                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 18 }}</span>
+                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 24 }}</span>
                             </a>
                             <a href="{{ route('role.kalab', ['tab' => 'calendar']) }}"
                                class="nav-link {{ ($tab ?? '') === 'calendar' ? 'active' : '' }}">
@@ -108,6 +123,9 @@
                                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                                     <span>Data Mahasiswa</span>
                                 </span>
+                                @if(isset($students))
+                                    <span class="nav-pill">{{ $students->count() }}</span>
+                                @endif
                             </a>
                             <a href="{{ route('role.baak', ['tab' => 'schedules']) }}"
                                class="nav-link {{ ($tab ?? '') === 'schedules' ? 'active' : '' }}">
@@ -115,6 +133,9 @@
                                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
                                     <span>Jadwal Kuliah &amp; Lab</span>
                                 </span>
+                                @if(isset($dailySchedules) && $dailySchedules->count() > 0)
+                                    <span class="nav-pill">{{ $dailySchedules->count() }}</span>
+                                @endif
                             </a>
                             <a href="{{ route('role.baak', ['tab' => 'rooms']) }}"
                                class="nav-link {{ ($tab ?? '') === 'rooms' ? 'active' : '' }}">
@@ -122,6 +143,7 @@
                                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path></svg>
                                     <span>Data Ruangan &amp; Lab</span>
                                 </span>
+                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 24 }}</span>
                             </a>
                             <a href="{{ route('role.baak', ['tab' => 'calendar']) }}"
                                class="nav-link {{ ($tab ?? '') === 'calendar' ? 'active' : '' }}">
@@ -136,9 +158,9 @@
                                class="nav-link {{ ($tab ?? '') === 'rooms' ? 'active' : '' }}">
                                 <span class="nav-link-inner">
                                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path></svg>
-                                    <span>Cek Kelas &amp; Lab (View)</span>
+                                    <span>Status Ruangan &amp; Lab</span>
                                 </span>
-                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 18 }}</span>
+                                <span class="nav-pill">{{ isset($allRooms) ? $allRooms->count() : 24 }}</span>
                             </a>
                             <a href="{{ route('role.admin', ['tab' => 'calendar']) }}"
                                class="nav-link {{ ($tab ?? '') === 'calendar' ? 'active' : '' }}">
@@ -183,7 +205,10 @@
             <div class="main-area">
                 <header class="topbar">
                     <div class="topbar-left">
-                        <button type="button" onclick="toggleSidebar()" class="menu-toggle-btn">☰ Menu</button>
+                        <button type="button" onclick="toggleSidebar()" class="menu-toggle-btn" style="align-items:center; gap:6px;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
+                            <span>Menu</span>
+                        </button>
                         <div class="topbar-clock" title="Waktu Indonesia Barat (WIB)">
                             <span class="topbar-clock-dot"></span>
                             <span>{{ now()->translatedFormat('d M Y') }} • {{ now()->format('H:i') }} WIB</span>
@@ -193,6 +218,30 @@
                         @if(in_array($user->role, ['mahasiswa', 'dosen']))
                             <button type="button" onclick="openReserveModal()" class="btn btn-navy">+ Ajukan Peminjaman</button>
                         @endif
+
+                        <!-- TOMBOL MODE SIANG / MALAM (ICON ONLY) -->
+                        <button type="button"
+                                onclick="toggleTheme()"
+                                class="theme-toggle-btn"
+                                aria-label="Ganti Mode Siang atau Malam"
+                                title="Ganti Mode Siang / Malam">
+                            <span class="theme-toggle-icon-wrap" aria-hidden="true">
+                                <svg class="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="4"></circle>
+                                    <path d="M12 2v2"></path>
+                                    <path d="M12 20v2"></path>
+                                    <path d="m4.93 4.93 1.41 1.41"></path>
+                                    <path d="m17.66 17.66 1.41 1.41"></path>
+                                    <path d="M2 12h2"></path>
+                                    <path d="M20 12h2"></path>
+                                    <path d="m6.34 17.66-1.41 1.41"></path>
+                                    <path d="m19.07 4.93-1.41 1.41"></path>
+                                </svg>
+                                <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                                </svg>
+                            </span>
+                        </button>
 
                         <!-- LONCENG NOTIFIKASI DI POJOK KANAN ATAS (SCROLLABLE MINI TAB + BISA DIHAPUS) -->
                         <div class="notif-wrapper" id="notif-wrapper">
@@ -227,7 +276,11 @@
                                         <div class="notif-item {{ !$nf->is_read ? 'unread' : '' }}" data-notif-id="{{ $nf->id }}">
                                             <div style="min-width:0; flex:1;">
                                                 <div class="notif-item-title {{ $nf->type === 'rejected' ? 'rejected' : 'approved' }}">
-                                                    <span>{{ $nf->type === 'rejected' ? '✕' : '✓' }}</span>
+                                                    @if($nf->type === 'rejected')
+                                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                                    @else
+                                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                                    @endif
                                                     <span>{{ $nf->title }}</span>
                                                 </div>
                                                 <div class="notif-item-msg">{{ $nf->message }}</div>
@@ -238,8 +291,9 @@
                                             <button type="button"
                                                     onclick="deleteNotifItem({{ $nf->id }}, this)"
                                                     class="notif-delete-btn"
-                                                    title="Hapus notifikasi ini">
-                                                ✕
+                                                    title="Hapus notifikasi ini"
+                                                    aria-label="Hapus notifikasi ini">
+                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                                             </button>
                                         </div>
                                     @empty
@@ -255,22 +309,27 @@
 
                 <main class="content-container">
                     @if(session('success'))
-                        <div class="reason-box approved" style="margin-top:0; font-weight:600;">
-                            {{ session('success') }}
+                        <div class="flash-banner is-success" role="status">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                            <span>{{ session('success') }}</span>
                         </div>
                     @endif
 
                     @if(session('error'))
-                        <div class="reason-box rejected" style="margin-top:0; font-weight:600;">
-                            {{ session('error') }}
+                        <div class="flash-banner is-error" role="alert">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                            <span>{{ session('error') }}</span>
                         </div>
                     @endif
 
                     @if($errors->any())
-                        <div class="reason-box rejected" style="margin-top:0;">
-                            @foreach($errors->all() as $err)
-                                <div>• {{ $err }}</div>
-                            @endforeach
+                        <div class="flash-banner is-error" role="alert">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-top:1px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                            <div>
+                                @foreach($errors->all() as $err)
+                                    <div>{{ $err }}</div>
+                                @endforeach
+                            </div>
                         </div>
                     @endif
 
@@ -285,7 +344,9 @@
             <div class="modal-card">
                 <div class="card-header">
                     <div class="card-title">Form Pengajuan Peminjaman Ruangan</div>
-                    <button type="button" onclick="closeReserveModal()" style="color:#64748b; font-size:18px;">✕</button>
+                    <button type="button" onclick="closeReserveModal()" class="modal-close-btn" aria-label="Tutup">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
                 </div>
 
                 <form method="POST" action="{{ route('reservations.store') }}" class="card-body">
@@ -334,7 +395,7 @@
                         <textarea name="purpose" rows="3" required placeholder="Tuliskan keperluan kegiatan..." class="form-control"></textarea>
                     </div>
 
-                    <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:12px; border-top:1px solid #e2e8f0;">
+                    <div class="modal-footer">
                         <button type="button" onclick="closeReserveModal()" class="btn btn-slate">Batal</button>
                         <button type="submit" id="reserve-submit-btn" class="btn btn-navy">Kirim Pengajuan</button>
                     </div>
@@ -348,7 +409,9 @@
             <div class="modal-card" style="max-width:440px;">
                 <div class="card-header">
                     <div class="card-title">Tolak Pengajuan Peminjaman</div>
-                    <button type="button" onclick="closeRejectModal()" style="color:#64748b; font-size:18px;">✕</button>
+                    <button type="button" onclick="closeRejectModal()" class="modal-close-btn" aria-label="Tutup">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
                 </div>
 
                 <form method="POST" action="{{ route('reservations.decide') }}" class="card-body">
@@ -356,7 +419,7 @@
                     <input type="hidden" name="decision" value="DITOLAK">
                     <input type="hidden" name="reservation_id" id="reject-res-id" value="">
 
-                    <p style="font-size:13px; color:#475569; margin-bottom:12px;">
+                    <p class="modal-lead-copy">
                         Pengajuan <strong id="reject-res-code"></strong> — <strong id="reject-res-room"></strong>
                     </p>
 
@@ -365,7 +428,7 @@
                         <textarea name="notes" id="reject-notes" rows="3" required placeholder="Tuliskan alasan penolakan..." class="form-control"></textarea>
                     </div>
 
-                    <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <div class="modal-footer">
                         <button type="button" onclick="closeRejectModal()" class="btn btn-slate">Batal</button>
                         <button type="submit" class="btn btn-rose">Tolak Peminjaman</button>
                     </div>
@@ -403,18 +466,64 @@
             if (sb) sb.classList.toggle('open');
         }
 
-        function filterRooms(building) {
+        let activeRoomBuilding = 'ALL';
+
+        function applyRoomFilters() {
+            const searchEl = document.getElementById('rooms-search-input');
+            const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+            let visibleCount = 0;
+
             document.querySelectorAll('.room-card').forEach(card => {
-                if (building === 'ALL' || card.dataset.building === building) {
+                const matchBuilding = (activeRoomBuilding === 'ALL' || card.dataset.building === activeRoomBuilding);
+                const haystack = (card.dataset.search || card.textContent || '').toLowerCase();
+                const matchQuery = (!query || haystack.includes(query));
+
+                if (matchBuilding && matchQuery) {
                     card.classList.remove('hidden');
+                    visibleCount++;
                 } else {
                     card.classList.add('hidden');
                 }
             });
+
+            const emptyBox = document.getElementById('rooms-search-empty');
+            if (emptyBox) {
+                emptyBox.classList.toggle('hidden', visibleCount > 0);
+            }
+        }
+
+        function updateSegIndicator(animate = true) {
+            const container = document.getElementById('rooms-segmented');
+            const indicator = document.getElementById('rooms-seg-indicator');
+            if (!container || !indicator) return;
+            const activeBtn = container.querySelector('.rooms-seg-btn.active');
+            if (!activeBtn) return;
+
+            if (!animate) {
+                indicator.style.transition = 'none';
+            }
+            indicator.style.width = activeBtn.offsetWidth + 'px';
+            indicator.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+            if (!animate) {
+                indicator.offsetHeight; // force reflow
+                indicator.style.transition = '';
+            }
+        }
+
+        function filterRooms(building) {
+            activeRoomBuilding = building;
             ['ALL', 'GKT', 'TI'].forEach(b => {
                 const btn = document.getElementById('filter-' + b);
-                if (btn) btn.className = (b === building) ? 'btn btn-navy' : 'btn btn-slate';
+                if (btn) {
+                    if (btn.classList.contains('rooms-seg-btn')) {
+                        btn.classList.toggle('active', b === building);
+                    } else {
+                        btn.className = (b === building) ? 'btn btn-navy' : 'btn btn-slate';
+                    }
+                }
             });
+            updateSegIndicator(true);
+            applyRoomFilters();
         }
 
         function timeToMinutes(t) {
@@ -623,6 +732,11 @@
 
         function deleteNotifItem(id, btn) {
             const item = btn.closest('.notif-item');
+            if (item) {
+                item.style.maxHeight = item.offsetHeight + 'px';
+                item.offsetHeight;
+                item.classList.add('removing');
+            }
             fetch('/notifications/' + id, {
                 method: 'DELETE',
                 headers: {
@@ -630,9 +744,13 @@
                     'Accept': 'application/json',
                 }
             }).then(() => {
-                if (item) item.remove();
-                refreshNotifHeaderCount();
-            }).catch(() => {});
+                setTimeout(() => {
+                    if (item) item.remove();
+                    refreshNotifHeaderCount();
+                }, 220);
+            }).catch(() => {
+                if (item) item.classList.remove('removing');
+            });
         }
 
         function clearAllNotifs() {
@@ -667,6 +785,85 @@
         function closeRejectModal() {
             document.getElementById('reject-modal').classList.remove('show');
         }
+
+        // =====================================================================
+        // MODE SIANG / MALAM (LIGHT & DARK THEME CONTROLLER)
+        // =====================================================================
+        let themeTransitionTimer = null;
+
+        function syncThemeUI(theme) {
+            const isDark = theme === 'dark';
+            document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+                btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+                btn.setAttribute('title', isDark ? 'Beralih ke Mode Siang' : 'Beralih ke Mode Malam');
+            });
+        }
+
+        function toggleTheme() {
+            const root = document.documentElement;
+            const current = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            const next = current === 'dark' ? 'light' : 'dark';
+
+            const applyTheme = () => {
+                root.setAttribute('data-theme', next);
+                try {
+                    localStorage.setItem('rr_theme', next);
+                } catch (e) {}
+                syncThemeUI(next);
+            };
+
+            const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            if (typeof document.startViewTransition === 'function' && !prefersReduced) {
+                root.classList.add('vt-switching');
+                const transition = document.startViewTransition(() => {
+                    applyTheme();
+                });
+                transition.finished.finally(() => {
+                    root.classList.remove('vt-switching');
+                });
+                return;
+            }
+
+            root.classList.add('theme-transition');
+            applyTheme();
+            if (themeTransitionTimer) clearTimeout(themeTransitionTimer);
+            themeTransitionTimer = setTimeout(() => {
+                root.classList.remove('theme-transition');
+            }, 520);
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            syncThemeUI(current);
+            updateSegIndicator(false);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => updateSegIndicator(false));
+            }
+
+            // Tutup modal halus saat klik area gelap di luar kartu modal
+            document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+                backdrop.addEventListener('click', function (e) {
+                    if (e.target === backdrop) {
+                        backdrop.classList.remove('show');
+                    }
+                });
+            });
+        });
+
+        window.addEventListener('resize', function () {
+            updateSegIndicator(false);
+        });
+
+        // Tutup modal & dropdown notifikasi halus dengan tombol Esc
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            document.querySelectorAll('.modal-backdrop.show').forEach(m => m.classList.remove('show'));
+            const dropdown = document.getElementById('notif-dropdown');
+            const bellBtn = document.getElementById('notif-bell-btn');
+            if (dropdown) dropdown.classList.remove('open');
+            if (bellBtn) bellBtn.classList.remove('active');
+        });
     </script>
 </body>
 </html>

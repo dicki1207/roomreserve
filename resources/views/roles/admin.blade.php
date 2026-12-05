@@ -3,366 +3,387 @@
 @section('title', 'Dashboard Administrator')
 
 @section('content')
-<div class="stats-grid">
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Akun Dosen, Kalab & BAAK</div>
-            <div class="stat-value">{{ $staffUsers->count() }}</div>
-        </div>
-        <div class="stat-icon">👤</div>
-    </div>
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Total Kelas GKT & Lab TI</div>
-            <div class="stat-value">{{ $allRooms->count() }}</div>
-        </div>
-        <div class="stat-icon">🏢</div>
-    </div>
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Ruangan Tersedia</div>
-            <div class="stat-value">{{ $allRooms->where('status', 'available')->count() }}</div>
-        </div>
-        <div class="stat-icon">✓</div>
-    </div>
-    <div class="stat-card">
-        <div>
-            <div class="stat-label">Ruangan Perbaikan</div>
-            <div class="stat-value">{{ $allRooms->where('status', '!=', 'available')->count() }}</div>
-        </div>
-        <div class="stat-icon">!</div>
-    </div>
-</div>
-
-<div style="display:flex; gap:8px; flex-wrap:wrap;">
-    <a href="{{ route('role.admin', ['tab' => 'dashboard']) }}" class="btn {{ $tab === 'dashboard' ? 'btn-navy' : 'btn-slate' }}">
-        Kelola Akun (Dosen, Kalab, BAAK)
-    </a>
-    <a href="{{ route('role.admin', ['tab' => 'rooms']) }}" class="btn {{ $tab === 'rooms' ? 'btn-navy' : 'btn-slate' }}">
-        Cek Status Kelas GKT & Lab TI ({{ $allRooms->count() }})
-    </a>
-    <a href="{{ route('role.admin', ['tab' => 'calendar']) }}" class="btn {{ $tab === 'calendar' ? 'btn-navy' : 'btn-slate' }}">
-        Kalender Ruangan
-    </a>
-</div>
+@include('partials.campus_hero')
 
 @if($tab === 'calendar')
     @include('partials.calendar')
 
 @elseif($tab === 'rooms')
-    <!-- VIEW-ONLY: CEK SEMUA KELAS GKT & LABORATORIUM TI -->
-    <div class="card">
-        <div class="card-header" style="flex-wrap:wrap; gap:12px;">
+    @include('partials.rooms_grid', [
+        'title' => 'Status Ruangan GKT & Laboratorium TI',
+        'routeUrl' => route('role.admin'),
+        'canBorrow' => false,
+        'subtitleSuffix' => 'Mode Lihat Saja · Dikelola BAAK',
+    ])
+
+@else
+    @php
+        $dosenCount = $staffUsers->where('role', 'dosen')->count();
+        $kalabCount = $staffUsers->where('role', 'kalab')->count();
+        $baakCount = $staffUsers->where('role', 'baak')->count();
+
+        $gktCount = $allRooms->where('building.name', 'GKT')->count();
+        $tiCount = $allRooms->where('building.name', 'TI')->count();
+        $availCount = $allRooms->where('status', 'available')->count();
+        $maintCount = $allRooms->where('status', '!=', 'available')->count();
+        $totalR = max(1, $allRooms->count());
+        $availPct = round(($availCount / $totalR) * 100);
+        $maintPct = max(0, 100 - $availPct);
+
+        $roleBadgeMap = [
+            'dosen' => ['label' => 'Dosen', 'class' => 'badge-navy'],
+            'kalab' => ['label' => 'Kalab TI', 'class' => 'badge-cyan'],
+            'baak'  => ['label' => 'BAAK', 'class' => 'badge-amber'],
+        ];
+    @endphp
+
+    <!-- 4 METRIK UTAMA DASHBOARD ADMINISTRATOR -->
+    <div class="stats-grid">
+        <div class="stat-card">
             <div>
-                <div class="card-title">Status Seluruh Ruang Kelas GKT &amp; Laboratorium Gedung TI (Hanya Lihat / View Only)</div>
-                <div style="font-size:12px; color:#64748b; margin-top:2px;">
-                    Status khusus tanggal <strong>{{ $selectedDate }}</strong>
-                    @if($isToday) (Hari Ini • {{ $nowTime }} WIB) @endif
-                    — Perubahan status ruangan dikelola oleh BAAK.
-                </div>
+                <div class="stat-label">Akun Staf (Dosen, Kalab, BAAK)</div>
+                <div class="stat-value">{{ $staffUsers->count() }}</div>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <form method="GET" action="{{ route('role.admin') }}" style="display:flex; gap:6px; align-items:center;">
-                    <input type="hidden" name="tab" value="rooms">
-                    <label style="font-size:12px; color:#475569; font-weight:600;">Tanggal:</label>
-                    <input type="date" name="date" value="{{ $selectedDate }}" onchange="this.form.submit()" class="form-control" style="padding:5px 9px; font-size:12px; width:auto;">
-                    @if(!$isToday)
-                        <a href="{{ route('role.admin', ['tab' => 'rooms']) }}" class="btn btn-slate" style="padding:5px 9px; font-size:11.5px;">Hari Ini</a>
-                    @endif
-                </form>
-                <button type="button" onclick="filterRooms('ALL')" id="filter-ALL" class="btn btn-navy">Semua ({{ $allRooms->count() }})</button>
-                <button type="button" onclick="filterRooms('GKT')" id="filter-GKT" class="btn btn-slate">Kelas GKT ({{ $allRooms->where('building.name', 'GKT')->count() }})</button>
-                <button type="button" onclick="filterRooms('TI')" id="filter-TI" class="btn btn-slate">Lab Gedung TI ({{ $allRooms->where('building.name', 'TI')->count() }})</button>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             </div>
         </div>
-        <div class="table-wrap">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Total Kelas GKT &amp; Lab TI</div>
+                <div class="stat-value">{{ $allRooms->count() }}</div>
+            </div>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Ruangan Tersedia</div>
+                <div class="stat-value">{{ $availCount }}</div>
+            </div>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Ruangan Perbaikan</div>
+                <div class="stat-value">{{ $maintCount }}</div>
+            </div>
+            <div class="stat-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- PERMINTAAN RESET KATA SANDI (TAMPIL HANYA JIKA ADA TIKET MASUK) -->
+    @if($pendingStaffResets->isNotEmpty())
+        <div class="card reset-alert-card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Permintaan Reset Kata Sandi Masuk ({{ $pendingStaffResets->count() }})</div>
+                    <div class="card-subtitle">Administrator hanya mengubah password akun yang mengajukan tiket resmi dari halaman Lupa Kata Sandi.</div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="res-list">
+                    @foreach($pendingStaffResets as $req)
+                        <article class="res-item">
+                            <div class="res-item-head">
+                                <div class="res-item-room">
+                                    <span class="room-code-chip is-gkt">#PR-{{ $req->id }}</span>
+                                    <h3 class="res-item-title">{{ $req->user->full_name }}</h3>
+                                </div>
+                                <span class="res-status is-pending"><i></i>Menunggu Verifikasi</span>
+                            </div>
+                            <div class="res-item-meta">
+                                <span class="res-meta-chip">{{ $req->requested_email }}</span>
+                                <span class="res-meta-chip">HP: <strong>{{ $req->requested_phone }}</strong></span>
+                                <span class="res-meta-chip">{{ $req->requested_at }}</span>
+                            </div>
+                            <div class="res-item-foot">
+                                <span class="res-foot-hint">Konfirmasi verifikasi melalui WhatsApp resmi</span>
+                                <div class="res-foot-actions">
+                                    <form method="POST" action="{{ route('admin.users.password.reject', $req->user->id) }}" onsubmit="return confirm('Tolak/batalkan permintaan reset #PR-{{ $req->id }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-ghost-danger btn-sm">Tolak</button>
+                                    </form>
+                                    <button type="button"
+                                            data-id="{{ $req->user->id }}"
+                                            data-name="{{ $req->user->full_name }}"
+                                            data-email="{{ $req->user->email }}"
+                                            data-phone="{{ $req->user->phone ?? '' }}"
+                                            onclick="openResetStaffPasswordModal(this.dataset.id, this.dataset.name, this.dataset.email, this.dataset.phone)"
+                                            class="btn btn-navy btn-sm">
+                                        Proses Reset (WA)
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- PANEL FULL-WIDTH: KELOLA AKUN STAF (LEGA, TANPA KOLOM PANJANG SEBELAH) -->
+    <section class="unified-panel">
+        <div class="unified-panel-head">
+            <div class="mgmt-toolbar-top">
+                <div>
+                    <div class="mgmt-title-row">
+                        <h2 class="mgmt-toolbar-title" style="font-size:18px;">Kelola Akun Staf</h2>
+                        @if($pendingStaffResets->isEmpty())
+                            <span class="mgmt-subtle-pill">0 Tiket Reset</span>
+                        @endif
+                    </div>
+                    <p class="mgmt-toolbar-sub">Dosen Pengampu, Kepala Laboratorium, dan petugas BAAK. Akun Mahasiswa dikelola oleh BAAK.</p>
+                </div>
+
+                <button type="button" onclick="openCreateUserModal()" class="btn btn-navy btn-add-primary">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>Buat Akun Staf</span>
+                </button>
+            </div>
+
+            <div class="admin-staff-controls">
+                <div class="rooms-segmented" id="admin-role-seg" role="tablist" aria-label="Filter peran staf">
+                    <span class="rooms-seg-indicator" id="admin-role-seg-ind" style="position:absolute;" aria-hidden="true"></span>
+                    <button type="button" onclick="filterAdminStaff('ALL')" id="admin-role-ALL" class="rooms-seg-btn active">
+                        Semua <span class="rooms-seg-count">{{ $staffUsers->count() }}</span>
+                    </button>
+                    <button type="button" onclick="filterAdminStaff('dosen')" id="admin-role-dosen" class="rooms-seg-btn">
+                        Dosen <span class="rooms-seg-count">{{ $dosenCount }}</span>
+                    </button>
+                    <button type="button" onclick="filterAdminStaff('kalab')" id="admin-role-kalab" class="rooms-seg-btn">
+                        Kalab <span class="rooms-seg-count">{{ $kalabCount }}</span>
+                    </button>
+                    <button type="button" onclick="filterAdminStaff('baak')" id="admin-role-baak" class="rooms-seg-btn">
+                        BAAK <span class="rooms-seg-count">{{ $baakCount }}</span>
+                    </button>
+                </div>
+
+                <div class="rooms-search-wrap">
+                    <svg class="rooms-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="search"
+                           id="admin-staff-search"
+                           oninput="applyAdminStaffFilter()"
+                           placeholder="Cari nama atau email staf..."
+                           class="rooms-search-input"
+                           aria-label="Cari akun staf">
+                </div>
+            </div>
+        </div>
+
+        <div class="table-wrap table-scroll-staff">
             <table class="rr-table">
                 <thead>
                     <tr>
-                        <th>Kode</th>
-                        <th>Nama Kelas / Laboratorium</th>
-                        <th>Gedung &amp; Lantai</th>
-                        <th>Kapasitas</th>
-                        <th>Penanggung Jawab</th>
-                        <th>Jadwal pada {{ $selectedDate }}</th>
-                        <th>Status Ruangan</th>
+                        <th>Nama Lengkap</th>
+                        <th>Peran</th>
+                        <th>Email Akun</th>
+                        <th>Nomor HP</th>
+                        <th>Status</th>
+                        <th style="text-align:right;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($allRooms as $r)
+                    @foreach($staffUsers as $u)
                         @php
-                            $st = $roomStatuses[$r->id];
-                            $approvedSlots = $st['approved_slots'];
-                            $classSlots = $st['class_slots'];
+                            $rMeta = $roleBadgeMap[$u->role] ?? ['label' => ucfirst($u->role), 'class' => 'badge-navy'];
                         @endphp
-                        <tr class="room-card" data-building="{{ $r->building->name }}">
-                            <td><span class="badge badge-navy">{{ $r->room_code }}</span></td>
+                        <tr class="admin-staff-row"
+                            data-role="{{ $u->role }}"
+                            data-search="{{ strtolower($u->full_name . ' ' . $u->email . ' ' . $u->role) }}">
                             <td>
-                                <strong>{{ $r->room_name }}</strong>
-                                <div style="font-size:11.5px; color:#64748b;">{{ $r->room_type }}</div>
-                            </td>
-                            <td>Gedung {{ $r->building->name }} • Lantai {{ $r->floor }}</td>
-                            <td>{{ $r->capacity }} Kursi/PC</td>
-                            <td>
-                                @if($r->building->name === 'TI')
-                                    Kalab: <strong>{{ $r->labManager?->kalab?->full_name ?? '-' }}</strong>
-                                @else
-                                    Dosen Pengajar / BAAK
-                                @endif
-                            </td>
-                            <td>
-                                @if($approvedSlots->isNotEmpty() || $classSlots->isNotEmpty())
-                                    <div style="display:flex; flex-direction:column; gap:3px; font-size:12px;">
-                                        @foreach($approvedSlots as $slot)
-                                            <span style="color:#b45309; font-weight:600;">• Dipinjam {{ $slot->start_time }}–{{ $slot->end_time }} WIB</span>
-                                        @endforeach
-                                        @foreach($classSlots as $cs)
-                                            <span style="color:#1e40af; font-weight:600;">• Kuliah {{ $cs->start_time }}–{{ $cs->end_time }} WIB</span>
-                                        @endforeach
+                                <div class="table-user-cell">
+                                    <span class="table-avatar is-{{ $u->role }}">{{ strtoupper(substr($u->full_name, 0, 2)) }}</span>
+                                    <div class="table-user-text">
+                                        <strong class="table-primary">{{ $u->full_name }}</strong>
+                                        @if($u->pendingPasswordReset)
+                                            <div style="margin-top:3px;"><span class="badge badge-amber">Tiket #PR-{{ $u->pendingPasswordReset->id }}</span></div>
+                                        @endif
                                     </div>
-                                @else
-                                    <span style="color:#64748b; font-size:12px;">Kosong pada tanggal ini</span>
-                                @endif
+                                </div>
                             </td>
                             <td>
-                                <span class="badge {{ $st['badge_class'] }}">
-                                    {{ $st['badge_label'] }}
+                                <span class="badge {{ $rMeta['class'] }}">{{ $rMeta['label'] }}</span>
+                            </td>
+                            <td><span class="table-primary">{{ $u->email }}</span></td>
+                            <td><span class="table-sub" style="margin-top:0; font-size:12.5px; white-space:nowrap;">{{ $u->maskedPhone() }}</span></td>
+                            <td>
+                                <span class="status-dot-pill {{ $u->status === 'active' ? 'is-ok' : 'is-off' }}">
+                                    <i></i>{{ $u->status === 'active' ? 'Aktif' : 'Nonaktif' }}
                                 </span>
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    @if($u->pendingPasswordReset)
+                                        <button type="button"
+                                                data-id="{{ $u->id }}"
+                                                data-name="{{ $u->full_name }}"
+                                                data-email="{{ $u->email }}"
+                                                data-phone="{{ $u->phone ?? '' }}"
+                                                onclick="openResetStaffPasswordModal(this.dataset.id, this.dataset.name, this.dataset.email, this.dataset.phone)"
+                                                class="btn btn-navy btn-xs">
+                                            Reset
+                                        </button>
+                                    @endif
+                                    <button type="button"
+                                            data-id="{{ $u->id }}"
+                                            data-name="{{ $u->full_name }}"
+                                            data-email="{{ $u->email }}"
+                                            data-phone="{{ $u->maskedPhone() }}"
+                                            data-role="{{ $u->role }}"
+                                            data-status="{{ $u->status }}"
+                                            onclick="openEditUserModal(this.dataset.id, this.dataset.name, this.dataset.email, this.dataset.phone, this.dataset.role, this.dataset.status)"
+                                            class="btn btn-ghost btn-xs">
+                                        Edit
+                                    </button>
+                                    <form method="POST" action="{{ route('admin.users.destroy', $u->id) }}" onsubmit="return confirm('Hapus akun ini?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-ghost-danger btn-xs">Hapus</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-    </div>
+        <div id="admin-staff-empty" class="empty-state hidden" style="min-height:120px;">
+            <p class="empty-state-text">Tidak ada akun staf yang cocok dengan filter atau pencarian Anda.</p>
+        </div>
+    </section>
 
-@else
-    <div class="grid-main-side">
-        <div style="display:flex; flex-direction:column; gap:18px;">
-            <!-- PERMINTAAN RESET KATA SANDI MASUK (KHUSUS USER YANG MENGAJUKAN DARI LUPA PASSWORD) -->
+    <!-- BARIS BAWAH SEIMBANG 2 KOLOM RATA BAWAH (RINGKASAN + AUDIT LOG) -->
+    <div class="admin-bottom-grid">
+        <div class="grid-col-stack">
             <div class="card">
                 <div class="card-header">
                     <div>
-                        <div class="card-title">Permintaan Reset Kata Sandi Masuk ({{ $pendingStaffResets->count() }})</div>
-                        <div style="font-size:12px; color:#64748b; margin-top:2px;">
-                            Keamanan: Administrator <strong>hanya dapat mengubah password</strong> akun yang mengajukan permintaan resmi dari halaman <strong>Lupa Kata Sandi</strong>.
-                        </div>
+                        <div class="card-title">Ringkasan Ruangan</div>
+                        <div class="card-subtitle">Mode lihat saja · {{ $allRooms->count() }} total ruang</div>
                     </div>
+                    <a href="{{ route('role.admin', ['tab' => 'rooms']) }}" class="btn btn-ghost btn-xs">Lihat Detail</a>
                 </div>
                 <div class="card-body">
-                    @forelse($pendingStaffResets as $req)
-                        <div class="item-box pending" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
-                            <div style="flex:1; min-width:220px;">
-                                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
-                                    <span class="badge badge-amber">#PR-{{ $req->id }}</span>
-                                    <strong>{{ $req->user->full_name }}</strong>
-                                </div>
-                                <div style="font-size:12px; color:#475569;">
-                                    Email: <strong>{{ $req->requested_email }}</strong> • HP Terverifikasi: <strong>{{ $req->requested_phone }}</strong>
-                                </div>
-                                <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
-                                    Diajukan: {{ $req->requested_at }}
-                                </div>
-                            </div>
-                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                <button type="button"
-                                        onclick="openResetStaffPasswordModal({{ $req->user->id }}, '{{ addslashes($req->user->full_name) }}', '{{ $req->user->email }}', '{{ addslashes($req->user->phone ?? '') }}')"
-                                        class="btn btn-navy" style="padding:5px 10px; font-size:12px;">
-                                    Proses &amp; Perbarui Password (WA)
-                                </button>
-                                <form method="POST" action="{{ route('admin.users.password.reject', $req->user->id) }}" onsubmit="return confirm('Tolak/batalkan permintaan reset #PR-{{ $req->id }}?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-rose" style="padding:5px 10px; font-size:12px;">
-                                        Tolak
-                                    </button>
-                                </form>
-                            </div>
+                    <div class="summary-bar" aria-label="Proporsi ruangan tersedia">
+                        <span class="summary-bar-avail" style="width:{{ $availPct }}%;"></span>
+                        @if($maintPct > 0)<span class="summary-bar-maint" style="width:{{ $maintPct }}%;"></span>@endif
+                    </div>
+                    <div class="summary-metrics-grid">
+                        <div class="summary-metric-tile">
+                            <span class="summary-tile-label"><i class="dot-pinjam"></i>Tersedia</span>
+                            <strong class="summary-tile-val">{{ $availCount }}</strong>
                         </div>
-                    @empty
-                        <p style="color:#64748b; font-size:12.5px;">Belum ada permintaan reset kata sandi dari Dosen, Kalab, atau BAAK.</p>
-                    @endforelse
-                </div>
-            </div>
-
-            <!-- TABEL AKUN DOSEN, KALAB, DAN BAAK -->
-            <div class="card">
-                <div class="card-header">
-                    <div>
-                        <div class="card-title">Daftar Akun Dosen, Kepala Laboratorium, &amp; BAAK ({{ $staffUsers->count() }})</div>
-                        <div style="font-size:12px; color:#64748b; margin-top:2px;">
-                            Akun Mahasiswa dikelola oleh <strong>BAAK</strong>. Akun Administrator dibuat langsung di <strong>Database</strong>.
+                        <div class="summary-metric-tile">
+                            <span class="summary-tile-label"><i class="dot-kuliah"></i>Gedung GKT</span>
+                            <strong class="summary-tile-val">{{ $gktCount }}</strong>
+                        </div>
+                        <div class="summary-metric-tile">
+                            <span class="summary-tile-label"><i class="dot-ti"></i>Lab TI</span>
+                            <strong class="summary-tile-val">{{ $tiCount }}</strong>
                         </div>
                     </div>
                 </div>
-                <div class="table-wrap">
-                    <table class="rr-table">
-                        <thead>
-                            <tr>
-                                <th>Nama Lengkap</th>
-                                <th>Email &amp; Nomor HP Terdaftar</th>
-                                <th>Status</th>
-                                <th>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($staffUsers as $u)
-                                <tr>
-                                    <td><strong>{{ $u->full_name }}</strong></td>
-                                    <td>
-                                        <div>{{ $u->email }}</div>
-                                        <div style="font-size:11.5px; color:#64748b; margin-top:2px;">HP: <strong>{{ $u->maskedPhone() }}</strong></div>
-                                    </td>
-                                    <td>
-                                        <span class="badge {{ $u->status === 'active' ? 'badge-emerald' : 'badge-rose' }}">
-                                            {{ $u->status === 'active' ? 'Aktif' : 'Nonaktif' }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                                            @if($u->pendingPasswordReset)
-                                                <button type="button"
-                                                        onclick="openResetStaffPasswordModal({{ $u->id }}, '{{ addslashes($u->full_name) }}', '{{ $u->email }}', '{{ addslashes($u->phone ?? '') }}')"
-                                                        class="btn btn-navy" style="padding:3px 8px; font-size:11px;">
-                                                    Proses Reset (#PR-{{ $u->pendingPasswordReset->id }})
-                                                </button>
-                                            @endif
-                                            <button type="button"
-                                                    onclick="openEditUserModal({{ $u->id }}, '{{ addslashes($u->full_name) }}', '{{ $u->email }}', '{{ addslashes($u->maskedPhone()) }}', '{{ $u->role }}', '{{ $u->status }}')"
-                                                    class="btn btn-slate" style="padding:3px 8px; font-size:11px;">
-                                                Edit Akun
-                                            </button>
-                                            <form method="POST" action="{{ route('admin.users.destroy', $u->id) }}" onsubmit="return confirm('Hapus akun {{ $u->full_name }}?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-rose" style="padding:3px 8px; font-size:11px;">
-                                                    Hapus
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
             </div>
 
-            <!-- RINGKASAN CEK STATUS KELAS & LAB (VIEW ONLY) -->
             <div class="card">
                 <div class="card-header">
-                    <div class="card-title">Ringkasan Status Kelas GKT & Laboratorium TI (View Only)</div>
-                    <a href="{{ route('role.admin', ['tab' => 'rooms']) }}" class="btn btn-slate" style="font-size:12px; padding:5px 10px;">
-                        Lihat Detail 17 Ruangan →
-                    </a>
+                    <div class="card-title">Akun Administrator</div>
+                    <span class="mgmt-subtle-pill">Database</span>
                 </div>
-                <div class="table-wrap">
-                    <table class="rr-table">
-                        <thead>
-                            <tr>
-                                <th>Kode</th>
-                                <th>Nama Kelas / Laboratorium</th>
-                                <th>Lokasi</th>
-                                <th>Status Ketersediaan</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($allRooms as $r)
-                                @php $st = $roomStatuses[$r->id]; @endphp
-                                <tr>
-                                    <td><span class="badge badge-navy">{{ $r->room_code }}</span></td>
-                                    <td><strong>{{ $r->room_name }}</strong></td>
-                                    <td>Gedung {{ $r->building->name }} • Lt. {{ $r->floor }}</td>
-                                    <td>
-                                        <span class="badge {{ $st['badge_class'] }}">
-                                            {{ $st['badge_label'] }}
-                                        </span>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                <div class="card-body">
+                    @foreach($adminUsers as $adm)
+                        <div class="mini-item-row">
+                            <div class="table-user-cell">
+                                <span class="table-avatar is-admin">{{ strtoupper(substr($adm->full_name, 0, 2)) }}</span>
+                                <div class="table-user-text">
+                                    <strong class="table-primary">{{ $adm->full_name }}</strong>
+                                    <div class="table-sub">{{ $adm->email }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:18px;">
-            <!-- FORM TAMBAH AKUN (KHUSUS DOSEN, KALAB, BAAK) -->
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Buat Akun Baru (Dosen / Kalab / BAAK)</div>
+        <div class="card admin-audit-card">
+            <div class="card-header">
+                <div class="card-title">Riwayat Aktivitas Sistem</div>
+                <span class="mgmt-subtle-pill">{{ $auditLogs->count() }} terbaru</span>
+            </div>
+            <div class="card-body audit-log-scroll is-matched">
+                @forelse($auditLogs as $lg)
+                    <div class="audit-log-item">
+                        <div class="audit-log-top">
+                            <span class="audit-log-action">{{ $lg->action }}</span>
+                            <span class="audit-log-time">{{ $lg->created_at }}</span>
+                        </div>
+                        <div class="audit-log-actor">{{ $lg->user?->full_name ?? 'Sistem' }}</div>
+                    </div>
+                @empty
+                    <div class="empty-state" style="min-height:110px; padding:12px;">
+                        <p class="empty-state-text">Belum ada catatan aktivitas sistem.</p>
+                    </div>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL BUAT AKUN STAF BARU -->
+    <div id="create-user-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="card-header">
+                <div>
+                    <div class="card-title">Buat Akun Staf Baru</div>
+                    <div class="card-subtitle">Dosen Pengampu, Kepala Laboratorium, atau BAAK</div>
                 </div>
-                <form method="POST" action="{{ route('admin.users.store') }}" class="card-body">
-                    @csrf
-                    <div class="form-group">
-                        <label class="form-label">Nama Lengkap</label>
-                        <input type="text" name="full_name" required placeholder="Nama Dosen / Kalab / BAAK" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Email</label>
-                        <input type="email" name="email" required placeholder="nama@roomreserve.ac.id" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Nomor HP Terdaftar</label>
-                        <input type="text" name="phone" required placeholder="Contoh: 081234567890" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Kata Sandi</label>
-                        <input type="text" name="password" value="password123" required class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Role</label>
+                <button type="button" onclick="closeCreateUserModal()" class="modal-close-btn" aria-label="Tutup">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <form method="POST" action="{{ route('admin.users.store') }}" class="card-body">
+                @csrf
+                <div class="form-group">
+                    <label class="form-label">Nama Lengkap</label>
+                    <input type="text" name="full_name" value="{{ old('full_name') }}" required placeholder="Nama Dosen / Kalab / BAAK" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email Akun</label>
+                    <input type="email" name="email" value="{{ old('email') }}" required placeholder="nama@roomreserve.ac.id" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nomor HP Terdaftar</label>
+                    <input type="text" name="phone" value="{{ old('phone') }}" required placeholder="081234567890" class="form-control">
+                </div>
+                <div class="form-row-2 form-group">
+                    <div>
+                        <label class="form-label">Peran (Role)</label>
                         <select name="role" class="form-control" required>
                             <option value="dosen">Dosen Pengampu</option>
-                            <option value="kalab">Kepala Laboratorium (Kalab)</option>
+                            <option value="kalab">Kepala Laboratorium</option>
                             <option value="baak">BAAK</option>
                         </select>
                     </div>
-                    <div style="font-size:11.5px; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; border-radius:7px; padding:9px 11px; margin-bottom:12px;">
-                        • Akun <strong>Administrator</strong> dibuat langsung di database.<br>
-                        • Akun <strong>Mahasiswa</strong> dibuat &amp; dikelola oleh <strong>BAAK</strong>.
+                    <div>
+                        <label class="form-label">Kata Sandi</label>
+                        <input type="text" name="password" value="password123" required class="form-control">
                     </div>
-                    <button type="submit" class="btn btn-navy" style="width:100%;">Buat Akun</button>
-                </form>
-            </div>
-
-            <!-- INFO AKUN ADMINISTRATOR DATABASE -->
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Akun Administrator (Database)</div>
                 </div>
-                <div class="card-body">
-                    @foreach($adminUsers as $adm)
-                        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc;">
-                            <div>
-                                <div style="font-weight:600; color:#0f172a;">{{ $adm->full_name }}</div>
-                                <div style="font-size:12px; color:#64748b;">{{ $adm->email }}</div>
-                            </div>
-                            <span class="badge badge-amber">Database Seeded</span>
-                        </div>
-                    @endforeach
+                <div class="info-callout">
+                    Akun <strong>Administrator</strong> dibuat di database; akun <strong>Mahasiswa</strong> dikelola oleh <strong>BAAK</strong>.
                 </div>
-            </div>
-
-            <!-- RIWAYAT AKTIVITAS SISTEM -->
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Riwayat Aktivitas Sistem</div>
+                <div class="modal-footer">
+                    <button type="button" onclick="closeCreateUserModal()" class="btn btn-slate">Batal</button>
+                    <button type="submit" class="btn btn-navy">Buat Akun Staf</button>
                 </div>
-                <div class="card-body" style="max-height:300px; overflow-y:auto;">
-                    @foreach($auditLogs as $lg)
-                        <div style="padding:9px 11px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px; font-size:12px; background:#f8fafc;">
-                            <div style="display:flex; justify-content:space-between; font-weight:600; color:#0f172a;">
-                                <span>{{ $lg->action }}</span>
-                                <span style="font-size:11px; color:#64748b;">{{ $lg->created_at }}</span>
-                            </div>
-                            <div style="color:#64748b; margin-top:2px;">
-                                {{ $lg->user?->full_name ?? 'Sistem' }}
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
+            </form>
         </div>
     </div>
 
@@ -370,8 +391,10 @@
     <div id="edit-user-modal" class="modal-backdrop">
         <div class="modal-card">
             <div class="card-header">
-                <div class="card-title">Edit Akun (Dosen / Kalab / BAAK)</div>
-                <button type="button" onclick="closeEditUserModal()" style="color:#64748b; font-size:18px;">✕</button>
+                <div class="card-title">Edit Akun Staf</div>
+                <button type="button" onclick="closeEditUserModal()" class="modal-close-btn" aria-label="Tutup">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
             </div>
             <form id="edit-user-form" method="POST" action="" class="card-body">
                 @csrf
@@ -380,33 +403,37 @@
                     <label class="form-label">Nama Lengkap</label>
                     <input type="text" name="full_name" id="edit-user-name" required class="form-control">
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Email Akun <span style="font-size:11px; color:#64748b;">(Terkunci)</span></label>
-                    <input type="email" id="edit-user-email" readonly class="form-control" style="background:#f1f5f9; color:#475569; cursor:not-allowed;">
+                <div class="form-row-2 form-group">
+                    <div>
+                        <label class="form-label">Email Akun <span class="label-hint">(Terkunci)</span></label>
+                        <input type="email" id="edit-user-email" readonly class="form-control form-readonly">
+                    </div>
+                    <div>
+                        <label class="form-label">Nomor HP <span class="label-hint">(Terkunci)</span></label>
+                        <input type="text" id="edit-user-phone" readonly class="form-control form-readonly">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Nomor HP Terdaftar <span style="font-size:11px; color:#64748b;">(Terkunci)</span></label>
-                    <input type="text" id="edit-user-phone" readonly class="form-control" style="background:#f1f5f9; color:#475569; cursor:not-allowed;">
+                <div class="info-callout is-blue">
+                    <strong>Keamanan Permanen:</strong> Email dan Nomor HP dikunci setelah pembuatan akun untuk mencegah pembajakan verifikasi Lupa Kata Sandi.
                 </div>
-                <div style="font-size:11.5px; color:#1e3a8a; background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:9px 11px; margin-bottom:12px; line-height:1.5;">
-                    <strong>Keamanan Permanen:</strong> <strong>Email</strong> dan <strong>Nomor HP Terdaftar</strong> dikunci setelah pembuatan akun agar tidak dapat dimanipulasi untuk membajak verifikasi Lupa Kata Sandi. Perubahan kata sandi hanya aktif bila pemilik akun mengajukan permintaan resmi.
+                <div class="form-row-2 form-group">
+                    <div>
+                        <label class="form-label">Peran (Role)</label>
+                        <select name="role" id="edit-user-role" class="form-control" required>
+                            <option value="dosen">Dosen Pengampu</option>
+                            <option value="kalab">Kepala Laboratorium</option>
+                            <option value="baak">BAAK</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">Status</label>
+                        <select name="status" id="edit-user-status" class="form-control" required>
+                            <option value="active">Aktif</option>
+                            <option value="inactive">Nonaktif</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Role</label>
-                    <select name="role" id="edit-user-role" class="form-control" required>
-                        <option value="dosen">Dosen Pengampu</option>
-                        <option value="kalab">Kepala Laboratorium</option>
-                        <option value="baak">BAAK</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Status</label>
-                    <select name="status" id="edit-user-status" class="form-control" required>
-                        <option value="active">Aktif (active)</option>
-                        <option value="inactive">Nonaktif (inactive)</option>
-                    </select>
-                </div>
-                <div style="display:flex; justify-content:flex-end; gap:8px; padding-top:12px; border-top:1px solid #e2e8f0;">
+                <div class="modal-footer">
                     <button type="button" onclick="closeEditUserModal()" class="btn btn-slate">Batal</button>
                     <button type="submit" class="btn btn-navy">Simpan Perubahan</button>
                 </div>
@@ -414,36 +441,38 @@
         </div>
     </div>
 
-    <!-- MODAL PERBARUI PASSWORD DOSEN / KALAB / BAAK (KONFIRMASI VIA WHATSAPP) -->
+    <!-- MODAL PERBARUI PASSWORD STAF (KONFIRMASI VIA WHATSAPP) -->
     <div id="reset-staff-pw-modal" class="modal-backdrop">
         <div class="modal-card">
             <div class="card-header">
-                <div class="card-title">Perbarui Password Akun (Konfirmasi WhatsApp)</div>
-                <button type="button" onclick="closeResetStaffPasswordModal()" style="color:#64748b; font-size:18px;">✕</button>
+                <div class="card-title">Perbarui Password Akun (Konfirmasi WA)</div>
+                <button type="button" onclick="closeResetStaffPasswordModal()" class="modal-close-btn" aria-label="Tutup">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
             </div>
             <form id="reset-staff-pw-form" method="POST" action="" class="card-body">
                 @csrf
                 @method('PUT')
-                <div style="padding:11px 13px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; font-size:12.5px; color:#1e293b; margin-bottom:14px;">
+                <div class="info-callout is-blue" style="margin-bottom:14px;">
                     <div><strong>Nama:</strong> <span id="reset-staff-name"></span></div>
                     <div><strong>Email:</strong> <span id="reset-staff-email"></span></div>
-                    <div><strong>Nomor HP Terdaftar:</strong> <span id="reset-staff-phone-display" style="color:#1d4ed8; font-weight:700;"></span></div>
+                    <div><strong>Nomor HP Terdaftar:</strong> <span id="reset-staff-phone-display" class="callout-accent"></span></div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Password Baru</label>
                     <input type="text" name="password" id="reset-staff-password" value="password123" required class="form-control">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Nomor WhatsApp Penerima (Terisi Otomatis dari Nomor HP Terdaftar)</label>
-                    <input type="text" id="reset-staff-phone" placeholder="Contoh: 081234567890" class="form-control">
+                    <label class="form-label">Nomor WhatsApp Penerima</label>
+                    <input type="text" id="reset-staff-phone" placeholder="081234567890" class="form-control">
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:12px; border-top:1px solid #e2e8f0; flex-wrap:wrap;">
-                    <button type="button" onclick="sendStaffResetWhatsApp()" class="btn btn-emerald">
-                        Kirim Info Perbaikan via WA
+                <div class="modal-footer" style="justify-content:space-between;">
+                    <button type="button" onclick="sendStaffResetWhatsApp()" class="btn btn-approve">
+                        Kirim Info via WA
                     </button>
                     <div style="display:flex; gap:8px;">
                         <button type="button" onclick="closeResetStaffPasswordModal()" class="btn btn-slate">Batal</button>
-                        <button type="submit" class="btn btn-navy">Simpan Password Baru</button>
+                        <button type="submit" class="btn btn-navy">Simpan Password</button>
                     </div>
                 </div>
             </form>
@@ -451,6 +480,65 @@
     </div>
 
     <script>
+    function updateAdminRoleSeg(animate = true) {
+        const container = document.getElementById('admin-role-seg');
+        const indicator = document.getElementById('admin-role-seg-ind');
+        if (!container || !indicator) return;
+        const activeBtn = container.querySelector('.rooms-seg-btn.active');
+        if (!activeBtn) return;
+
+        if (!animate) indicator.style.transition = 'none';
+        indicator.style.width = activeBtn.offsetWidth + 'px';
+        indicator.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+        if (!animate) {
+            indicator.offsetHeight;
+            indicator.style.transition = '';
+        }
+    }
+
+    let activeAdminRole = 'ALL';
+    function filterAdminStaff(role) {
+        activeAdminRole = role;
+        ['ALL', 'dosen', 'kalab', 'baak'].forEach(r => {
+            const btn = document.getElementById('admin-role-' + r);
+            if (btn) btn.classList.toggle('active', r === role);
+        });
+        updateAdminRoleSeg(true);
+        applyAdminStaffFilter();
+    }
+
+    function applyAdminStaffFilter() {
+        const q = (document.getElementById('admin-staff-search')?.value || '').trim().toLowerCase();
+        let visible = 0;
+        document.querySelectorAll('.admin-staff-row').forEach(row => {
+            const okR = activeAdminRole === 'ALL' || row.dataset.role === activeAdminRole;
+            const okQ = !q || (row.dataset.search || '').includes(q);
+            row.classList.toggle('hidden', !(okR && okQ));
+            if (okR && okQ) visible++;
+        });
+        const empty = document.getElementById('admin-staff-empty');
+        if (empty) empty.classList.toggle('hidden', visible > 0);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        updateAdminRoleSeg(false);
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => updateAdminRoleSeg(false));
+        }
+    });
+    window.addEventListener('resize', function () {
+        updateAdminRoleSeg(false);
+    });
+
+    function openCreateUserModal() {
+        const modal = document.getElementById('create-user-modal');
+        if (modal) modal.classList.add('show');
+    }
+    function closeCreateUserModal() {
+        const modal = document.getElementById('create-user-modal');
+        if (modal) modal.classList.remove('show');
+    }
+
     function openResetStaffPasswordModal(id, name, email, phone) {
         const modal = document.getElementById('reset-staff-pw-modal');
         document.getElementById('reset-staff-pw-form').action = '/admin/users/' + id + '/password';
