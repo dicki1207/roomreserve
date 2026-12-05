@@ -19,11 +19,14 @@ class AuthController extends Controller
     public static function ensureSeeded(): void
     {
         try {
-            if (!Schema::hasTable('users') || User::count() === 0) {
-                Artisan::call('migrate:fresh', ['--seed' => true, '--force' => true]);
+            if (! Schema::hasTable('users')) {
+                Artisan::call('migrate', ['--force' => true]);
+            }
+            if (User::count() === 0) {
+                Artisan::call('db:seed', ['--force' => true]);
             }
         } catch (\Throwable $e) {
-            Artisan::call('migrate:fresh', ['--seed' => true, '--force' => true]);
+            // Biarkan koneksi ditangani normal tanpa mereset ulang tabel (aman untuk MySQL Docker/Production)
         }
     }
 
@@ -37,22 +40,24 @@ class AuthController extends Controller
             if ($user && $user->status === 'active') {
                 Auth::login($user);
                 AuditLog::create([
-                    'user_id'    => $user->id,
-                    'action'     => "LOGIN_SEEDER ({$user->role})",
-                    'entity'     => 'USERS',
-                    'entity_id'  => $user->id,
+                    'user_id' => $user->id,
+                    'action' => "LOGIN_SEEDER ({$user->role})",
+                    'entity' => 'USERS',
+                    'entity_id' => $user->id,
                     'created_at' => now(),
                 ]);
-                return redirect()->route('role.' . $user->role)
-                    ->with('success', "Berhasil masuk sebagai {$user->full_name} (Role: " . strtoupper($user->role) . ").");
+
+                return redirect()->route('role.'.$user->role)
+                    ->with('success', "Berhasil masuk sebagai {$user->full_name} (Role: ".strtoupper($user->role).').');
             }
         }
 
         if (Auth::check()) {
-            return redirect()->route('role.' . Auth::user()->role);
+            return redirect()->route('role.'.Auth::user()->role);
         }
 
         $seededAccounts = User::orderBy('id')->get();
+
         return view('auth.login', compact('seededAccounts'));
     }
 
@@ -61,13 +66,13 @@ class AuthController extends Controller
         self::ensureSeeded();
 
         $request->validate([
-            'email'    => 'required|email',
+            'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
         $user = User::where('email', $request->input('email'))->first();
 
-        if (!$user || !Hash::check($request->input('password'), $user->password_hash)) {
+        if (! $user || ! Hash::check($request->input('password'), $user->password_hash)) {
             return back()->withInput()->with('error', 'Email atau kata sandi tidak sesuai dengan data akun seeder.');
         }
 
@@ -78,14 +83,14 @@ class AuthController extends Controller
         Auth::login($user);
 
         AuditLog::create([
-            'user_id'    => $user->id,
-            'action'     => "LOGIN_SUCCESS ({$user->role})",
-            'entity'     => 'USERS',
-            'entity_id'  => $user->id,
+            'user_id' => $user->id,
+            'action' => "LOGIN_SUCCESS ({$user->role})",
+            'entity' => 'USERS',
+            'entity_id' => $user->id,
             'created_at' => now(),
         ]);
 
-        return redirect()->route('role.' . $user->role)
+        return redirect()->route('role.'.$user->role)
             ->with('success', "Selamat datang, {$user->full_name}!");
     }
 
@@ -93,10 +98,10 @@ class AuthController extends Controller
     {
         if (Auth::check()) {
             AuditLog::create([
-                'user_id'    => Auth::id(),
-                'action'     => 'LOGOUT',
-                'entity'     => 'USERS',
-                'entity_id'  => Auth::id(),
+                'user_id' => Auth::id(),
+                'action' => 'LOGOUT',
+                'entity' => 'USERS',
+                'entity_id' => Auth::id(),
                 'created_at' => now(),
             ]);
             Auth::logout();
@@ -114,8 +119,9 @@ class AuthController extends Controller
     {
         $digits = preg_replace('/[^0-9]/', '', (string) $phone);
         if (str_starts_with($digits, '62')) {
-            $digits = '0' . substr($digits, 2);
+            $digits = '0'.substr($digits, 2);
         }
+
         return $digits;
     }
 
@@ -128,9 +134,9 @@ class AuthController extends Controller
         self::ensureSeeded();
 
         $request->validate([
-            'email'           => 'required|email',
-            'phone'           => 'required|string|max:30',
-            'channel'         => 'required|in:baak,admin',
+            'email' => 'required|email',
+            'phone' => 'required|string|max:30',
+            'channel' => 'required|in:baak,admin',
             'requester_notes' => 'nullable|string|max:255',
         ], [
             'email.required' => 'Email akun wajib diisi.',
@@ -144,7 +150,7 @@ class AuthController extends Controller
         $user = User::where('email', $email)->first();
         $registeredPhone = $user ? $this->normalizePhone($user->phone) : '';
 
-        if (!$user || $registeredPhone === '' || $inputPhone !== $registeredPhone) {
+        if (! $user || $registeredPhone === '' || $inputPhone !== $registeredPhone) {
             return redirect()->route('login')
                 ->withInput()
                 ->with('open_forgot_modal', true)
@@ -187,24 +193,24 @@ class AuthController extends Controller
             ->latest('id')
             ->first();
 
-        if (!$ticket) {
+        if (! $ticket) {
             $ticket = PasswordResetRequest::create([
-                'user_id'         => $user->id,
+                'user_id' => $user->id,
                 'requested_email' => $user->email,
                 'requested_phone' => $user->phone,
                 'requester_notes' => $channel === 'baak'
                     ? trim((string) $request->input('requester_notes'))
                     : 'Permohonan reset dari halaman Lupa Kata Sandi (Konfirmasi WA)',
-                'target_handler'  => $targetHandler,
-                'status'          => 'MENUNGGU',
-                'requested_at'    => now(),
+                'target_handler' => $targetHandler,
+                'status' => 'MENUNGGU',
+                'requested_at' => now(),
             ]);
 
             AuditLog::create([
-                'user_id'    => $user->id,
-                'action'     => "REQUEST_PASSWORD_RESET (#PR-{$ticket->id} -> {$targetHandler})",
-                'entity'     => 'PASSWORD_RESET_REQUESTS',
-                'entity_id'  => $ticket->id,
+                'user_id' => $user->id,
+                'action' => "REQUEST_PASSWORD_RESET (#PR-{$ticket->id} -> {$targetHandler})",
+                'entity' => 'PASSWORD_RESET_REQUESTS',
+                'entity_id' => $ticket->id,
                 'created_at' => now(),
             ]);
         }
@@ -217,10 +223,10 @@ class AuthController extends Controller
         }
 
         $waMessage = "Halo Administrator RoomReserve, saya telah mengajukan tiket reset kata sandi *#PR-{$ticket->id}* di sistem.\n"
-            . "- Email: {$user->email}\n"
-            . "- Nomor HP Terdaftar: {$user->phone}\n"
-            . "Mohon bantuan verifikasi dan perbaikan kata sandi akun saya. Terima kasih.";
-        $waUrl = 'https://wa.me/6281234567890?text=' . rawurlencode($waMessage);
+            ."- Email: {$user->email}\n"
+            ."- Nomor HP Terdaftar: {$user->phone}\n"
+            .'Mohon bantuan verifikasi dan perbaikan kata sandi akun saya. Terima kasih.';
+        $waUrl = 'https://wa.me/6281234567890?text='.rawurlencode($waMessage);
 
         return redirect()->route('login')
             ->with('success', "Permintaan reset kata sandi (#PR-{$ticket->id}) telah tercatat di sistem Administrator. Klik tombol WhatsApp di bawah untuk mengonfirmasi ke Admin.")

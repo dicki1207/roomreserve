@@ -1,0 +1,104 @@
+services:
+  # 1. Container Backend Aplikasi Laravel (PHP 8.3-FPM + OPcache)
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: roomreserve-app:latest
+    container_name: roomreserve-app
+    restart: unless-stopped
+    environment:
+      APP_NAME: ${APP_NAME:-RoomReserve}
+      APP_ENV: ${APP_ENV:-local}
+      APP_KEY: ${APP_KEY:-}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      APP_URL: ${APP_URL:-http://127.0.0.1:8088}
+      DB_CONNECTION: ${DB_CONNECTION:-mysql}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_DATABASE: ${DB_DATABASE:-roomreserve}
+      DB_USERNAME: ${DB_USERNAME:-roomreserve_user}
+      DB_PASSWORD: ${DB_PASSWORD:-roomreserve_local}
+      SESSION_DRIVER: ${SESSION_DRIVER:-cookie}
+      CACHE_STORE: ${CACHE_STORE:-file}
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+    volumes:
+      # Bind-mount folder source ringan agar tetap bisa live-edit di VS Code,
+      # sementara folder vendor (4.800+ file) tetap berjalan kencang di filesystem Linux container
+      - ./app:/var/www/html/app
+      - ./routes:/var/www/html/routes
+      - ./resources:/var/www/html/resources
+      - ./public:/var/www/html/public
+      - ./database/migrations:/var/www/html/database/migrations
+      - ./database/seeders:/var/www/html/database/seeders
+      - app_storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - roomreserve-net
+
+  # 2. Container Web Server (Nginx Alpine) -> Akses Web di http://127.0.0.1:8088
+  webserver:
+    image: nginx:1.27-alpine
+    container_name: roomreserve-web
+    restart: unless-stopped
+    ports:
+      - "8088:80"
+    volumes:
+      - ./public:/var/www/html/public:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - roomreserve-net
+
+  # 3. Container Database (MySQL 8.0 + Persistent Volume) -> Port Host 3307
+  db:
+    image: mysql:8.0
+    container_name: roomreserve-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-roomreserve}
+      MYSQL_USER: ${DB_USERNAME:-roomreserve_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-roomreserve_local}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_local}
+      TZ: Asia/Jakarta
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - roomreserve-net
+
+  # 4. Container phpMyAdmin (GUI Manajemen Database) -> Akses di http://127.0.0.1:8081
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: roomreserve-pma
+    restart: unless-stopped
+    environment:
+      PMA_HOST: ${DB_HOST:-db}
+      PMA_PORT: ${DB_PORT:-3306}
+      PMA_USER: ${DB_USERNAME:-roomreserve_user}
+      PMA_PASSWORD: ${DB_PASSWORD:-roomreserve_local}
+    ports:
+      - "8081:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - roomreserve-net
+
+networks:
+  roomreserve-net:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  app_storage:
