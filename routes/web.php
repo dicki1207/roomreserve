@@ -38,6 +38,7 @@ Route::middleware(['auth', 'role:mahasiswa,dosen'])->group(function () {
     Route::post('/reservations', [RoomReserveController::class, 'storeReservation'])->name('reservations.store');
     Route::put('/reservations/{id}', [RoomReserveController::class, 'updateReservation'])->name('reservations.update');
     Route::delete('/reservations/{id}', [RoomReserveController::class, 'destroyReservation'])->name('reservations.destroy');
+    Route::post('/reservations/{id}/finish', [RoomReserveController::class, 'finishReservation'])->name('reservations.finish');
 });
 
 // 2. Role: Dosen Pengampu (GKT)
@@ -97,6 +98,7 @@ Route::middleware(['auth', 'role:dosen,kalab,baak'])
 // Profil Akun Saya (Tersedia untuk Dosen, Kalab, BAAK, Mahasiswa, & Admin)
 Route::middleware(['auth'])->prefix('profile')->group(function () {
     Route::get('/', [RoomReserveController::class, 'showProfile'])->name('profile.show');
+    Route::put('/', [RoomReserveController::class, 'updateProfile'])->name('profile.update');
     Route::post('/avatar', [RoomReserveController::class, 'updateProfileAvatar'])->name('profile.avatar');
     Route::post('/password-request', [RoomReserveController::class, 'requestOwnPasswordReset'])->name('profile.password.request');
 });

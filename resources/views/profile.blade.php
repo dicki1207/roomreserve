@@ -118,6 +118,12 @@
                     <dt>Nomor HP Terdaftar</dt>
                     <dd class="profile-dl-accent">{{ $profileUser->phone ?: 'Belum tercatat' }}</dd>
                 </div>
+                @if($profileUser->role === 'mahasiswa')
+                    <div class="profile-dl-row">
+                        <dt>Kelas</dt>
+                        <dd>{{ $profileUser->class_name ?: 'Belum diatur oleh BAAK' }}</dd>
+                    </div>
+                @endif
                 <div class="profile-dl-row">
                     <dt>Jabatan / Unit</dt>
                     <dd>{{ $unitLabel }}</dd>
@@ -127,6 +133,20 @@
                     <dd>{{ $profileUser->created_at?->format('d M Y') ?? '-' }}</dd>
                 </div>
             </dl>
+
+            <div class="profile-subsection">
+                <div class="profile-subsection-label">Edit Profil</div>
+                <form method="POST" action="{{ route('profile.update') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="form-group">
+                        <label class="form-label" for="profile-full-name">Nama Lengkap</label>
+                        <input type="text" id="profile-full-name" name="full_name" value="{{ old('full_name', $profileUser->full_name) }}" required maxlength="120" class="form-control">
+                    </div>
+                    <p class="profile-muted-note">Email dan nomor HP tidak dapat diubah karena menjadi kunci verifikasi akun. Foto profil diganti dengan mengklik avatar di atas.</p>
+                    <button type="submit" class="btn btn-navy profile-submit-btn">Simpan Perubahan</button>
+                </form>
+            </div>
 
             @if($profileUser->role === 'kalab')
                 <div class="profile-subsection">

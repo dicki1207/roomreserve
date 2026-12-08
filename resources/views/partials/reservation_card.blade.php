@@ -8,9 +8,13 @@
     $isPendingAny = str_starts_with($item->status, 'MENUNGGU');
     $canDecide = $mode === 'approver' && ($pendingStatusMatch ? $item->status === $pendingStatusMatch : $isPendingAny);
     $canManageOwn = $mode === 'requester' && $isPendingAny;
+    $canFinishOwn = $mode === 'requester' && $item->status === 'DISETUJUI' && $item->isInProgress();
+    $canCancelApproved = $mode === 'requester' && $item->status === 'DISETUJUI' && ! $item->hasStarted();
 
     $statusMap = [
         'DISETUJUI'      => ['label' => 'Disetujui', 'tone' => 'approved'],
+        'SELESAI'        => ['label' => 'Selesai', 'tone' => 'neutral'],
+        'DIBATALKAN'     => ['label' => 'Dibatalkan', 'tone' => 'neutral'],
         'DITOLAK'        => ['label' => 'Ditolak', 'tone' => 'rejected'],
         'MENUNGGU_BAAK'  => ['label' => 'Menunggu BAAK', 'tone' => 'pending'],
         'MENUNGGU_KALAB' => ['label' => 'Menunggu Kalab', 'tone' => 'pending'],
@@ -32,7 +36,7 @@
         $formattedDate = $item->reservation_date;
     }
 
-    $statusGroup = $isPendingAny ? 'PENDING' : $item->status;
+    $statusGroup = $isPendingAny ? 'PENDING' : ($item->status === 'SELESAI' ? 'DISETUJUI' : $item->status);
     $approverName = $item->approval?->approver?->full_name ?? $item->approval?->approver_type ?? '-';
 @endphp
 
@@ -126,6 +130,27 @@
                     Edit
                 </button>
                 <form method="POST" action="{{ route($deleteRouteName, $item->id) }}" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan pengajuan peminjaman ini?')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-ghost-danger btn-sm">Batalkan</button>
+                </form>
+            </div>
+        </div>
+    @elseif($canFinishOwn)
+        <div class="res-item-foot">
+            <span class="res-foot-hint">Peminjaman sedang berlangsung hingga {{ $item->end_time }} WIB</span>
+            <div class="res-foot-actions">
+                <form method="POST" action="{{ route('reservations.finish', $item->id) }}" onsubmit="return confirm('Selesaikan peminjaman ini sekarang? Ruangan akan tersedia kembali untuk pengguna lain.')">
+                    @csrf
+                    <button type="submit" class="btn btn-approve btn-sm">Selesai</button>
+                </form>
+            </div>
+        </div>
+    @elseif($canCancelApproved)
+        <div class="res-item-foot">
+            <span class="res-foot-hint">Dapat dibatalkan sebelum waktu peminjaman dimulai</span>
+            <div class="res-foot-actions">
+                <form method="POST" action="{{ route($deleteRouteName, $item->id) }}" onsubmit="return confirm('Batalkan peminjaman yang sudah disetujui ini?')">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn btn-ghost-danger btn-sm">Batalkan</button>

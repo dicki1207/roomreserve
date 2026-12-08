@@ -49,7 +49,7 @@
             <div>
                 <div class="stat-label">Disetujui</div>
                 <div class="stat-value">
-                    {{ $dosenApprovals->where('status', 'DISETUJUI')->count() }}
+                    {{ $dosenApprovals->whereIn('status', ['DISETUJUI', 'SELESAI'])->count() }}
                 </div>
             </div>
             <div class="stat-icon" aria-hidden="true">
@@ -197,7 +197,7 @@
             <div class="form-row-3 form-group">
                 <div>
                     <label class="form-label">Tanggal</label>
-                    <input type="date" name="reservation_date" id="edit-modal-date" required class="form-control">
+                    <input type="date" name="reservation_date" id="edit-modal-date" min="{{ date('Y-m-d') }}" required class="form-control">
                 </div>
                 <div>
                     <label class="form-label">Jam Mulai</label>

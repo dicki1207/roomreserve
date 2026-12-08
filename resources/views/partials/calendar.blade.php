@@ -20,7 +20,7 @@
         : $allSchedules->where('schedule_date', $selectedDate)->values();
 
     $calendarReservations = $allReservations
-        ->where('status', 'DISETUJUI')
+        ->whereIn('status', \App\Models\Reservation::occupiedStatuses())
         ->where('reservation_date', $selectedDate)
         ->sortBy('start_time')
         ->values();
@@ -68,7 +68,7 @@
             'actor'     => $res->requester?->full_name ?? '-',
             'actorLbl'  => 'Peminjam',
             'extra'     => '#RR-' . $res->id,
-            'badge'     => 'Disetujui',
+            'badge'     => $res->status === 'SELESAI' ? 'Selesai' : 'Disetujui',
             'approver'  => $res->approval?->approver?->full_name ?? $res->approval?->approver_type ?? null,
         ]);
     }
@@ -80,7 +80,7 @@
         $d = $weekStart->copy()->addDays($i);
         $dStr = $d->format('Y-m-d');
         $hasClass = $allSchedules->contains('schedule_date', $dStr);
-        $hasRes = $allReservations->where('status', 'DISETUJUI')->contains('reservation_date', $dStr);
+        $hasRes = $allReservations->whereIn('status', \App\Models\Reservation::occupiedStatuses())->contains('reservation_date', $dStr);
         $weekDays[] = [
             'date'       => $dStr,
             'short'      => $indoDaysShort[$d->dayOfWeekIso] ?? '',
@@ -168,6 +168,24 @@
                 <span class="cal-legend-item"><i class="dot-pinjam"></i>Peminjaman Disetujui</span>
             </div>
         </div>
+
+        <!-- FILTER GEDUNG (GKT / LAB TI) & PENCARIAN RUANGAN -->
+        <div class="cal-toolbar-bottom" style="margin-top:8px; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;" role="group" aria-label="Filter gedung">
+                <button type="button" onclick="filterCalendarBuilding('ALL')" id="cal-bld-ALL" class="btn btn-navy btn-sm">Semua Ruang</button>
+                <button type="button" onclick="filterCalendarBuilding('GKT')" id="cal-bld-GKT" class="btn btn-slate btn-sm">GKT</button>
+                <button type="button" onclick="filterCalendarBuilding('TI')" id="cal-bld-TI" class="btn btn-slate btn-sm">Lab TI</button>
+            </div>
+            <div class="rooms-search-wrap">
+                <svg class="rooms-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="search"
+                       id="cal-room-search"
+                       oninput="applyCalendarFilters()"
+                       placeholder="Cari ruangan, mis. GKT101 atau lab..."
+                       class="rooms-search-input"
+                       aria-label="Cari ruangan pada kalender">
+            </div>
+        </div>
     </div>
 
     <!-- DAFTAR AGENDA HARIAN TERSTRUKTUR (FLUSH, SEJAJAR DENGAN HEADER, ZERO CELAH) -->
@@ -184,8 +202,11 @@
                 @foreach($timelineItems as $ev)
                     @php
                         $isTiRoom = $ev['room']?->building?->name === 'TI';
+                        $roomCodeRaw = (string) ($ev['room']?->room_code ?? '');
+                        $searchBlob = strtolower($roomCodeRaw.' '.($ev['room']?->room_name ?? '').' '.$ev['title'].' '.$ev['actor'])
+                            .' '.strtolower(preg_replace('/[^A-Za-z0-9]/', '', $roomCodeRaw));
                     @endphp
-                    <article class="cal-agenda-row is-{{ $ev['kind'] }}" data-kind="{{ $ev['kind'] }}">
+                    <article class="cal-agenda-row is-{{ $ev['kind'] }}" data-kind="{{ $ev['kind'] }}" data-building="{{ $isTiRoom ? 'TI' : 'GKT' }}" data-search="{{ $searchBlob }}">
                         <!-- 1. WAKTU & DURASI (RATA KIRI SEJAJAR HEADER) -->
                         <div class="cal-agenda-time">
                             <div class="cal-agenda-clock">{{ $ev['start'] }} – {{ $ev['end'] }}</div>
@@ -277,17 +298,25 @@ function updateCalSegIndicator(animate = true) {
     }
 }
 
-function filterCalendar(kind) {
-    ['ALL', 'kuliah', 'peminjaman'].forEach(k => {
-        const btn = document.getElementById('cal-filter-' + k);
-        if (btn) btn.classList.toggle('active', k === kind);
-    });
-    updateCalSegIndicator(true);
+let calActiveKind = 'ALL';
+let calActiveBuilding = 'ALL';
+
+function applyCalendarFilters() {
+    const searchEl = document.getElementById('cal-room-search');
+    const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    const compactQuery = query.replace(/[^a-z0-9]/g, '');
 
     const rows = document.querySelectorAll('#cal-timeline-list .cal-agenda-row');
     let visible = 0;
     rows.forEach(row => {
-        const show = (kind === 'ALL' || row.dataset.kind === kind);
+        const matchKind = (calActiveKind === 'ALL' || row.dataset.kind === calActiveKind);
+        const matchBuilding = (calActiveBuilding === 'ALL' || row.dataset.building === calActiveBuilding);
+        const haystack = (row.dataset.search || '').toLowerCase();
+        const matchQuery = !query
+            || haystack.includes(query)
+            || (compactQuery !== '' && haystack.includes(compactQuery))
+            || ((query === 'lab' || query === 'laboratorium') && row.dataset.building === 'TI');
+        const show = matchKind && matchBuilding && matchQuery;
         row.classList.toggle('hidden', !show);
         if (show) visible++;
     });
@@ -297,6 +326,26 @@ function filterCalendar(kind) {
 
     const emptyBox = document.getElementById('cal-filter-empty');
     if (emptyBox) emptyBox.classList.toggle('hidden', visible > 0);
+}
+
+function filterCalendarBuilding(building) {
+    calActiveBuilding = building;
+    ['ALL', 'GKT', 'TI'].forEach(b => {
+        const btn = document.getElementById('cal-bld-' + b);
+        if (btn) btn.className = (b === building) ? 'btn btn-navy btn-sm' : 'btn btn-slate btn-sm';
+    });
+    applyCalendarFilters();
+}
+
+function filterCalendar(kind) {
+    ['ALL', 'kuliah', 'peminjaman'].forEach(k => {
+        const btn = document.getElementById('cal-filter-' + k);
+        if (btn) btn.classList.toggle('active', k === kind);
+    });
+    updateCalSegIndicator(true);
+
+    calActiveKind = kind;
+    applyCalendarFilters();
 }
 
 document.addEventListener('DOMContentLoaded', function () {

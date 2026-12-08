@@ -26,20 +26,21 @@ class DatabaseSeeder extends Seeder
 
         // 1. MASTER USERS — MAHASISWA (KOMTING KELAS) & ORGANISASI
         User::create([
-            'full_name'     => 'Budi Santoso (Komting TI-5A)',
-            'email'         => 'mahasiswa@roomreserve.ac.id',
-            'phone'         => '081276001001',
+            'full_name' => 'Budi Santoso (Komting TI-5A)',
+            'email' => 'mahasiswa@roomreserve.ac.id',
+            'phone' => '081276001001',
+            'class_name' => 'TI-5A',
             'password_hash' => $password,
-            'role'          => 'mahasiswa',
-            'status'        => 'active',
+            'role' => 'mahasiswa',
+            'status' => 'active',
         ]);
         User::create([
-            'full_name'     => 'Rizky Pratama (Ketua HMTI / BEM)',
-            'email'         => 'bem@roomreserve.ac.id',
-            'phone'         => '081276001002',
+            'full_name' => 'Rizky Pratama (Ketua HMTI / BEM)',
+            'email' => 'bem@roomreserve.ac.id',
+            'phone' => '081276001002',
             'password_hash' => $password,
-            'role'          => 'mahasiswa',
-            'status'        => 'active',
+            'role' => 'mahasiswa',
+            'status' => 'active',
         ]);
 
         // 2. MASTER USERS — 7 KEPALA LABORATORIUM (KALAB GEDUNG TI)
@@ -56,12 +57,12 @@ class DatabaseSeeder extends Seeder
         $kalabs = [];
         foreach ($kalabList as $idx => $k) {
             $kalabs[$k['key']] = User::create([
-                'full_name'     => $k['name'],
-                'email'         => $k['email'],
-                'phone'         => '0812760020' . str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
+                'full_name' => $k['name'],
+                'email' => $k['email'],
+                'phone' => '0812760020'.str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
                 'password_hash' => $password,
-                'role'          => 'kalab',
-                'status'        => 'active',
+                'role' => 'kalab',
+                'status' => 'active',
             ]);
         }
 
@@ -97,37 +98,37 @@ class DatabaseSeeder extends Seeder
 
         foreach ($dosenList as $idx => $d) {
             User::create([
-                'full_name'     => $d[0],
-                'email'         => $d[1],
-                'phone'         => '0812760030' . str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
+                'full_name' => $d[0],
+                'email' => $d[1],
+                'phone' => '0812760030'.str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
                 'password_hash' => $password,
-                'role'          => 'dosen',
-                'status'        => 'active',
+                'role' => 'dosen',
+                'status' => 'active',
             ]);
         }
 
         // 4. MASTER USERS — BAAK & ADMINISTRATOR SISTEM (DIBUAT DI DATABASE)
         User::create([
-            'full_name'     => 'Petugas Akademik (BAAK)',
-            'email'         => 'baak@roomreserve.ac.id',
-            'phone'         => '081276004001',
+            'full_name' => 'Petugas Akademik (BAAK)',
+            'email' => 'baak@roomreserve.ac.id',
+            'phone' => '081276004001',
             'password_hash' => $password,
-            'role'          => 'baak',
-            'status'        => 'active',
+            'role' => 'baak',
+            'status' => 'active',
         ]);
 
         $admin = User::create([
-            'full_name'     => 'Administrator Sistem',
-            'email'         => 'admin@roomreserve.ac.id',
-            'phone'         => '081276005001',
+            'full_name' => 'Administrator Sistem',
+            'email' => 'admin@roomreserve.ac.id',
+            'phone' => '081276005001',
             'password_hash' => $password,
-            'role'          => 'admin',
-            'status'        => 'active',
+            'role' => 'admin',
+            'status' => 'active',
         ]);
 
         // 5. MASTER BUILDINGS (Gedung GKT 4 Lantai & Gedung TI 2 Lantai)
         $gkt = Building::create(['name' => 'GKT', 'total_floors' => 3]);
-        $ti  = Building::create(['name' => 'TI',  'total_floors' => 2]);
+        $ti = Building::create(['name' => 'TI',  'total_floors' => 2]);
 
         // 6. MASTER ROOMS — GEDUNG GKT (Lantai 1 - 4)
         $gktRoomsData = [
@@ -149,12 +150,12 @@ class DatabaseSeeder extends Seeder
         foreach ($gktRoomsData as $r) {
             Room::create([
                 'building_id' => $gkt->id,
-                'floor'       => $r[0],
-                'room_code'   => $r[1],
-                'room_name'   => $r[2],
-                'room_type'   => $r[3],
-                'capacity'    => $r[4],
-                'status'      => 'available',
+                'floor' => $r[0],
+                'room_code' => $r[1],
+                'room_name' => $r[2],
+                'room_type' => $r[3],
+                'capacity' => $r[4],
+                'status' => 'available',
             ]);
         }
 
@@ -174,27 +175,27 @@ class DatabaseSeeder extends Seeder
         foreach ($tiLabsData as $lab) {
             $room = Room::create([
                 'building_id' => $ti->id,
-                'floor'       => $lab[0],
-                'room_code'   => $lab[1],
-                'room_name'   => $lab[2],
-                'room_type'   => 'Laboratorium TI',
-                'capacity'    => $lab[3],
-                'status'      => 'available',
+                'floor' => $lab[0],
+                'room_code' => $lab[1],
+                'room_name' => $lab[2],
+                'room_type' => 'Laboratorium TI',
+                'capacity' => $lab[3],
+                'status' => 'available',
             ]);
 
             LabManager::create([
-                'room_id'     => $room->id,
-                'user_id'     => $lab[4],
+                'room_id' => $room->id,
+                'user_id' => $lab[4],
                 'assigned_at' => $now,
             ]);
         }
 
         // 8. LOG INISIALISASI SISTEM
         AuditLog::create([
-            'user_id'    => $admin->id,
-            'action'     => 'SYSTEM_INITIALIZED',
-            'entity'     => 'SYSTEM',
-            'entity_id'  => 1,
+            'user_id' => $admin->id,
+            'action' => 'SYSTEM_INITIALIZED',
+            'entity' => 'SYSTEM',
+            'entity_id' => 1,
             'created_at' => $now,
         ]);
     }

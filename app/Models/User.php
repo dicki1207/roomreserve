@@ -14,6 +14,7 @@ class User extends Authenticatable
         'full_name',
         'email',
         'phone',
+        'class_name',
         'avatar',
         'password_hash',
         'role',
@@ -41,6 +42,7 @@ class User extends Authenticatable
     public function isRole(string|array $roles): bool
     {
         $roles = (array) $roles;
+
         return in_array($this->role, $roles, true);
     }
 
@@ -106,6 +108,7 @@ class User extends Authenticatable
         if (strlen($digits) <= 6) {
             return str_repeat('*', strlen($digits));
         }
-        return substr($digits, 0, 4) . str_repeat('*', strlen($digits) - 8) . substr($digits, -4);
+
+        return substr($digits, 0, 4).str_repeat('*', strlen($digits) - 8).substr($digits, -4);
     }
 }

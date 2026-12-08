@@ -34,9 +34,9 @@
         }
     }
 
-    $pendingResCount = $allReservations->filter(fn($r) => str_starts_with($r->status, 'MENUNGGU'))->count();
-    $approvedResCount = $allReservations->where('status', 'DISETUJUI')->count();
-    $rejectedResCount = $allReservations->where('status', 'DITOLAK')->count();
+    $pendingResCount = $baakReservations->filter(fn($r) => str_starts_with($r->status, 'MENUNGGU'))->count();
+    $approvedResCount = $baakReservations->whereIn('status', ['DISETUJUI', 'SELESAI'])->count();
+    $rejectedResCount = $baakReservations->where('status', 'DITOLAK')->count();
 
     // Strip 7 hari untuk tab Jadwal Kuliah
     $schedWeekDays = [];
@@ -57,6 +57,41 @@
 @endphp
 
 @include('partials.campus_hero')
+
+{{-- Daftar saran (bisa dipilih ATAU diketik/diganti bebas) untuk seluruh form edit & tambah BAAK --}}
+<datalist id="dl-class-options">
+    @foreach($classOptions as $classGroup)
+        @foreach($classGroup as $classItem)
+            <option value="{{ $classItem }}"></option>
+        @endforeach
+    @endforeach
+</datalist>
+<datalist id="dl-course-options">
+    @foreach($courseOptions as $courseGroup)
+        @foreach($courseGroup as $courseItem)
+            <option value="{{ $courseItem }}"></option>
+        @endforeach
+    @endforeach
+</datalist>
+<datalist id="dl-room-name-options">
+    @foreach($roomNameOptions as $nameGroup)
+        @foreach($nameGroup as $nameItem)
+            <option value="{{ $nameItem }}"></option>
+        @endforeach
+    @endforeach
+</datalist>
+<datalist id="dl-room-type-options">
+    @foreach($roomTypeOptions as $typeItem)
+        <option value="{{ $typeItem }}"></option>
+    @endforeach
+</datalist>
+<datalist id="dl-room-code-options">
+    @foreach($roomCodeOptions as $codeGroup)
+        @foreach($codeGroup as $codeItem)
+            <option value="{{ $codeItem }}"></option>
+        @endforeach
+    @endforeach
+</datalist>
 
 @if($tab === 'students')
     <!-- PERMINTAAN RESET SANDI (MUNCUL HANYA SAAT ADA TIKET MASUK) -->
@@ -153,6 +188,7 @@
                 <thead>
                     <tr>
                         <th>Mahasiswa / Organisasi</th>
+                        <th>Kelas</th>
                         <th>Email Akun</th>
                         <th>Nomor HP Terdaftar</th>
                         <th>Status</th>
@@ -161,7 +197,7 @@
                 </thead>
                 <tbody id="baak-students-tbody">
                     @forelse($students as $mhs)
-                        <tr class="baak-student-row" data-search="{{ strtolower($mhs->full_name . ' ' . $mhs->email . ' ' . $mhs->status) }}">
+                        <tr class="baak-student-row" data-search="{{ strtolower($mhs->full_name . ' ' . $mhs->email . ' ' . $mhs->status . ' ' . $mhs->class_name) }}">
                             <td>
                                 <div class="table-user-cell">
                                     <span class="table-avatar">{{ strtoupper(substr($mhs->full_name, 0, 2)) }}</span>
@@ -172,6 +208,13 @@
                                         @endif
                                     </div>
                                 </div>
+                            </td>
+                            <td>
+                                @if($mhs->class_name)
+                                    <span class="badge badge-navy">{{ $mhs->class_name }}</span>
+                                @else
+                                    <span class="table-sub" style="margin-top:0;">Belum diatur</span>
+                                @endif
                             </td>
                             <td><span class="table-primary">{{ $mhs->email }}</span></td>
                             <td><span class="table-sub" style="margin-top:0; font-size:12.5px;">{{ $mhs->maskedPhone() }}</span></td>
@@ -199,7 +242,8 @@
                                             data-email="{{ $mhs->email }}"
                                             data-phone="{{ $mhs->maskedPhone() }}"
                                             data-status="{{ $mhs->status }}"
-                                            onclick="openEditStudentModal(this.dataset.id, this.dataset.name, this.dataset.email, this.dataset.phone, this.dataset.status)"
+                                            data-class="{{ $mhs->class_name }}"
+                                            onclick="openEditStudentModal(this.dataset.id, this.dataset.name, this.dataset.email, this.dataset.phone, this.dataset.status, this.dataset.class)"
                                             class="btn btn-ghost btn-xs">
                                         Edit
                                     </button>
@@ -213,7 +257,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5">
+                            <td colspan="6">
                                 <div class="cal-empty-inline">
                                     <div class="empty-state-icon" aria-hidden="true">
                                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
@@ -254,6 +298,10 @@
                 <div class="form-group">
                     <label class="form-label">Email Akun</label>
                     <input type="email" name="email" value="{{ old('email') }}" required placeholder="nim.nama@roomreserve.ac.id" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Kelas <span class="label-hint">(untuk mencocokkan jadwal kuliah, mis. TI-5C)</span></label>
+                    <input type="text" name="class_name" list="dl-class-options" value="{{ old('class_name') }}" maxlength="60" placeholder="Pilih atau ketik kelas, mis. TI-5C (kosongkan untuk organisasi)" autocomplete="off" class="form-control">
                 </div>
                 <div class="form-row-2 form-group">
                     <div>
@@ -324,6 +372,10 @@
                 <div class="form-group">
                     <label class="form-label">Nama Lengkap / Organisasi</label>
                     <input type="text" name="full_name" id="edit-student-name" required class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Kelas <span class="label-hint">(untuk mencocokkan jadwal kuliah)</span></label>
+                    <input type="text" name="class_name" id="edit-student-class" list="dl-class-options" maxlength="60" placeholder="Pilih atau ketik kelas, mis. TI-5C" autocomplete="off" class="form-control">
                 </div>
                 <div class="form-row-2 form-group">
                     <div>
@@ -538,29 +590,11 @@
                 <div class="form-row-2 form-group">
                     <div>
                         <label class="form-label">Mata Kuliah</label>
-                        <select name="course_name" class="form-control" required>
-                            <option value="" disabled selected>-- Pilih Mata Kuliah --</option>
-                            @foreach($courseOptions as $groupLabel => $courses)
-                                <optgroup label="{{ $groupLabel }}">
-                                    @foreach($courses as $courseItem)
-                                        <option value="{{ $courseItem }}">{{ $courseItem }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
+                        <input type="text" name="course_name" list="dl-course-options" required maxlength="150" placeholder="Pilih atau ketik mata kuliah" autocomplete="off" class="form-control">
                     </div>
                     <div>
                         <label class="form-label">Kelas</label>
-                        <select name="class_name" class="form-control" required>
-                            <option value="" disabled selected>-- Pilih Kelas --</option>
-                            @foreach($classOptions as $groupLabel => $classes)
-                                <optgroup label="{{ $groupLabel }}">
-                                    @foreach($classes as $classItem)
-                                        <option value="{{ $classItem }}">{{ $classItem }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
+                        <input type="text" name="class_name" list="dl-class-options" required maxlength="60" placeholder="Pilih atau ketik kelas, mis. TI-5C" autocomplete="off" class="form-control">
                     </div>
                 </div>
 
@@ -668,27 +702,11 @@
                 <div class="form-row-2 form-group">
                     <div>
                         <label class="form-label">Mata Kuliah</label>
-                        <select name="course_name" id="edit-sched-course" class="form-control" required>
-                            @foreach($courseOptions as $groupLabel => $courses)
-                                <optgroup label="{{ $groupLabel }}">
-                                    @foreach($courses as $courseItem)
-                                        <option value="{{ $courseItem }}">{{ $courseItem }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
+                        <input type="text" name="course_name" id="edit-sched-course" list="dl-course-options" required maxlength="150" placeholder="Ubah atau ketik mata kuliah" autocomplete="off" class="form-control">
                     </div>
                     <div>
                         <label class="form-label">Kelas</label>
-                        <select name="class_name" id="edit-sched-class" class="form-control" required>
-                            @foreach($classOptions as $groupLabel => $classes)
-                                <optgroup label="{{ $groupLabel }}">
-                                    @foreach($classes as $classItem)
-                                        <option value="{{ $classItem }}">{{ $classItem }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
+                        <input type="text" name="class_name" id="edit-sched-class" list="dl-class-options" required maxlength="60" placeholder="Ubah atau ketik kelas" autocomplete="off" class="form-control">
                     </div>
                 </div>
                 <div class="form-row-3 form-group">
@@ -892,39 +910,16 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Kode Ruangan</label>
-                    <select name="room_code" class="form-control" required>
-                        <option value="" disabled selected>-- Pilih Kode Ruangan --</option>
-                        @foreach($roomCodeOptions as $groupLabel => $codes)
-                            <optgroup label="{{ $groupLabel }}">
-                                @foreach($codes as $codeItem)
-                                    <option value="{{ $codeItem }}">{{ $codeItem }}</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
+                    <input type="text" name="room_code" list="dl-room-code-options" required maxlength="50" placeholder="Pilih atau ketik kode, mis. GKT-101" autocomplete="off" class="form-control">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Nama Ruangan</label>
-                    <select name="room_name" class="form-control" required>
-                        <option value="" disabled selected>-- Pilih Nama Ruangan --</option>
-                        @foreach($roomNameOptions as $groupLabel => $names)
-                            <optgroup label="{{ $groupLabel }}">
-                                @foreach($names as $nameItem)
-                                    <option value="{{ $nameItem }}">{{ $nameItem }}</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
+                    <input type="text" name="room_name" list="dl-room-name-options" required maxlength="150" placeholder="Pilih atau ketik nama ruangan" autocomplete="off" class="form-control">
                 </div>
                 <div class="form-row-2 form-group">
                     <div>
                         <label class="form-label">Tipe Ruangan</label>
-                        <select name="room_type" class="form-control" required>
-                            <option value="" disabled selected>-- Pilih Tipe --</option>
-                            @foreach($roomTypeOptions as $typeItem)
-                                <option value="{{ $typeItem }}">{{ $typeItem }}</option>
-                            @endforeach
-                        </select>
+                        <input type="text" name="room_type" list="dl-room-type-options" required maxlength="100" placeholder="Pilih atau ketik tipe ruangan" autocomplete="off" class="form-control">
                     </div>
                     <div>
                         <label class="form-label">Kapasitas</label>
@@ -955,24 +950,16 @@
                 @csrf
                 @method('PUT')
                 <div class="form-group">
+                    <label class="form-label">Kode Ruangan</label>
+                    <input type="text" name="room_code" id="edit-room-code" list="dl-room-code-options" required maxlength="50" placeholder="Ubah kode ruangan" autocomplete="off" class="form-control">
+                </div>
+                <div class="form-group">
                     <label class="form-label">Nama Ruangan</label>
-                    <select name="room_name" id="edit-room-name" class="form-control" required>
-                        @foreach($roomNameOptions as $groupLabel => $names)
-                            <optgroup label="{{ $groupLabel }}">
-                                @foreach($names as $nameItem)
-                                    <option value="{{ $nameItem }}">{{ $nameItem }}</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
+                    <input type="text" name="room_name" id="edit-room-name" list="dl-room-name-options" required maxlength="150" placeholder="Ubah nama ruangan" autocomplete="off" class="form-control">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Tipe Ruangan</label>
-                    <select name="room_type" id="edit-room-type" class="form-control" required>
-                        @foreach($roomTypeOptions as $typeItem)
-                            <option value="{{ $typeItem }}">{{ $typeItem }}</option>
-                        @endforeach
-                    </select>
+                    <input type="text" name="room_type" id="edit-room-type" list="dl-room-type-options" required maxlength="100" placeholder="Ubah tipe ruangan" autocomplete="off" class="form-control">
                 </div>
                 <div class="form-row-2 form-group">
                     <div>
@@ -1004,7 +991,7 @@
         <div class="stat-card">
             <div>
                 <div class="stat-label">Total Pengajuan</div>
-                <div class="stat-value">{{ $allReservations->count() }}</div>
+                <div class="stat-value">{{ $baakReservations->count() }}</div>
             </div>
             <div class="stat-icon" aria-hidden="true">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="M12 11h4"></path><path d="M12 16h4"></path><path d="M8 11h.01"></path><path d="M8 16h.01"></path></svg>
@@ -1047,13 +1034,13 @@
                 <div class="card-header-row">
                     <div>
                         <div class="card-title">Persetujuan Peminjaman Ruangan</div>
-                        <div class="card-subtitle">Daftar seluruh pengajuan peminjaman ruang kelas GKT &amp; Laboratorium TI.</div>
+                        <div class="card-subtitle">Pengajuan peminjaman ruang kelas GKT. Peminjaman Laboratorium TI diproses khusus oleh Kalab.</div>
                     </div>
                 </div>
                 <div class="rooms-segmented" id="baak-res-seg" role="tablist" aria-label="Filter status peminjaman">
                     <span class="rooms-seg-indicator" id="baak-res-seg-ind" style="position:absolute;" aria-hidden="true"></span>
                     <button type="button" onclick="filterBaakReservations('ALL')" id="baak-res-ALL" class="rooms-seg-btn active">
-                        Semua <span class="rooms-seg-count">{{ $allReservations->count() }}</span>
+                        Semua <span class="rooms-seg-count">{{ $baakReservations->count() }}</span>
                     </button>
                     <button type="button" onclick="filterBaakReservations('PENDING')" id="baak-res-PENDING" class="rooms-seg-btn">
                         Menunggu <span class="rooms-seg-count">{{ $pendingResCount }}</span>
@@ -1068,9 +1055,9 @@
             </div>
 
             <div class="card-body">
-                @if($allReservations->isNotEmpty())
+                @if($baakReservations->isNotEmpty())
                     <div class="res-list" id="baak-res-list">
-                        @foreach($allReservations as $item)
+                        @foreach($baakReservations as $item)
                             @include('partials.reservation_card', [
                                 'item' => $item,
                                 'mode' => 'approver',
@@ -1301,10 +1288,11 @@ function closeResetStudentPasswordModal() {
     document.getElementById('reset-student-pw-modal').classList.remove('show');
 }
 
-function openEditStudentModal(id, name, email, phone, status) {
+function openEditStudentModal(id, name, email, phone, status, className) {
     const modal = document.getElementById('edit-student-modal');
     document.getElementById('edit-student-form').action = '/baak/students/' + id;
     document.getElementById('edit-student-name').value = name;
+    document.getElementById('edit-student-class').value = className || '';
     document.getElementById('edit-student-email').value = email;
     document.getElementById('edit-student-phone').value = phone || '';
     document.getElementById('edit-student-status').value = status;
@@ -1344,19 +1332,8 @@ function openEditScheduleModal(id, roomId, lecturerId, course, className, date, 
     document.getElementById('edit-sched-room').value = String(roomId);
     document.getElementById('edit-sched-lecturer').value = String(lecturerId);
 
-    const courseSelect = document.getElementById('edit-sched-course');
-    if (course && !Array.from(courseSelect.options).some(opt => opt.value === course)) {
-        courseSelect.add(new Option(course, course, true, true));
-    } else {
-        courseSelect.value = course;
-    }
-
-    const classSelect = document.getElementById('edit-sched-class');
-    if (className && !Array.from(classSelect.options).some(opt => opt.value === className)) {
-        classSelect.add(new Option(className, className, true, true));
-    } else if (className) {
-        classSelect.value = className;
-    }
+    document.getElementById('edit-sched-course').value = course || '';
+    document.getElementById('edit-sched-class').value = className || '';
 
     document.getElementById('edit-sched-date').value = date;
     document.getElementById('edit-sched-start').value = start;
@@ -1373,19 +1350,9 @@ function openEditRoomModal(id, code, name, type, capacity, status) {
     document.getElementById('edit-room-form').action = '/baak/rooms/' + id;
     document.getElementById('edit-room-code-badge').textContent = code;
 
-    const nameSelect = document.getElementById('edit-room-name');
-    if (name && !Array.from(nameSelect.options).some(opt => opt.value === name)) {
-        nameSelect.add(new Option(name, name, true, true));
-    } else {
-        nameSelect.value = name;
-    }
-
-    const typeSelect = document.getElementById('edit-room-type');
-    if (type && !Array.from(typeSelect.options).some(opt => opt.value === type)) {
-        typeSelect.add(new Option(type, type, true, true));
-    } else {
-        typeSelect.value = type;
-    }
+    document.getElementById('edit-room-code').value = code || '';
+    document.getElementById('edit-room-name').value = name || '';
+    document.getElementById('edit-room-type').value = type || '';
 
     document.getElementById('edit-room-capacity').value = capacity;
     document.getElementById('edit-room-status').value = status;

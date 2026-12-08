@@ -39,7 +39,7 @@
             <div>
                 <div class="stat-label">Disetujui</div>
                 <div class="stat-value">
-                    {{ $kalabApprovals->where('status', 'DISETUJUI')->count() }}
+                    {{ $kalabApprovals->whereIn('status', ['DISETUJUI', 'SELESAI'])->count() }}
                 </div>
             </div>
             <div class="stat-icon" aria-hidden="true">

@@ -374,7 +374,7 @@
                     <div class="form-row-3 form-group">
                         <div>
                             <label class="form-label">Tanggal</label>
-                            <input type="date" name="reservation_date" id="modal-date" value="{{ date('Y-m-d') }}" onchange="updateRoutingPreview()" class="form-control">
+                            <input type="date" name="reservation_date" id="modal-date" value="{{ date('Y-m-d') }}" min="{{ date('Y-m-d') }}" onchange="updateRoutingPreview()" class="form-control">
                         </div>
                         <div>
                             <label class="form-label">Jam Mulai</label>
@@ -447,6 +447,7 @@
                 'end_time' => $cs->end_time,
                 'course_name' => $cs->course_name,
                 'class_name' => $cs->class_name ?? '',
+                'lecturer_id' => $cs->lecturer_id,
                 'lecturer_name' => $cs->lecturer?->full_name ?? 'Dosen',
             ])->values() : collect();
 
@@ -460,6 +461,7 @@
         @endphp
         const classSchedules = @json($jsSchedules);
         const approvedReservations = @json($jsApproved);
+        const currentUserId = {{ (int) auth()->id() }};
 
         function toggleSidebar() {
             const sb = document.getElementById('app-sidebar');
@@ -629,6 +631,17 @@
                 return;
             }
 
+            const nowLocal = new Date();
+            const pad2 = (n) => String(n).padStart(2, '0');
+            const todayLocal = nowLocal.getFullYear() + '-' + pad2(nowLocal.getMonth() + 1) + '-' + pad2(nowLocal.getDate());
+            const nowMinutes = nowLocal.getHours() * 60 + nowLocal.getMinutes();
+            if (date && (date < todayLocal || (date === todayLocal && startMin < nowMinutes))) {
+                box.className = 'reason-box rejected';
+                text.innerHTML = '<strong>Waktu Sudah Terlewat:</strong> Tidak dapat memesan pada tanggal atau jam yang sudah berlalu.';
+                if (submitBtn) submitBtn.disabled = true;
+                return;
+            }
+
             const conflictRes = approvedReservations.find(r =>
                 parseInt(r.room_id, 10) === roomId &&
                 r.reservation_date === date &&
@@ -662,7 +675,11 @@
                 return;
             }
 
-            if (conflictClass) {
+            if (conflictClass && parseInt(conflictClass.lecturer_id, 10) === currentUserId) {
+                const clsLabelSelf = conflictClass.class_name ? ' (' + conflictClass.class_name + ')' : '';
+                box.className = 'reason-box approved';
+                text.innerHTML = 'Ruang ini terjadwal untuk kuliah Anda sendiri <em>"' + conflictClass.course_name + clsLabelSelf + '"</em>. Pengajuan tidak dikirim ke diri sendiri, melainkan ke <strong>BAAK</strong>.';
+            } else if (conflictClass) {
                 const clsLabel = conflictClass.class_name ? ' (' + conflictClass.class_name + ')' : '';
                 box.className = 'reason-box rejected';
                 text.innerHTML = 'Terdapat jadwal kuliah <em>"' + conflictClass.course_name + clsLabel + '"</em>. Persetujuan dikirim ke <strong>Dosen Pengampu: ' + conflictClass.lecturer_name + '</strong>.';

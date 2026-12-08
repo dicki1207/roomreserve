@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class RoomReserveController extends Controller
 {
@@ -152,6 +153,8 @@ class RoomReserveController extends Controller
      */
     private function sharedViewData(?Request $request = null): array
     {
+        Reservation::syncFinished();
+
         $allRooms = Room::with(['building', 'labManager.kalab'])
             ->orderBy('building_id')
             ->orderBy('floor')
@@ -177,7 +180,7 @@ class RoomReserveController extends Controller
         foreach ($allRooms as $r) {
             $dayApproved = $allReservations
                 ->filter(fn ($res) => (int) $res->room_id === (int) $r->id
-                    && $res->status === 'DISETUJUI'
+                    && in_array($res->status, Reservation::occupiedStatuses(), true)
                     && $res->reservation_date === $selectedDate)
                 ->sortBy('start_time')
                 ->values();
@@ -309,7 +312,30 @@ class RoomReserveController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $className = Auth::user()->class_name;
+        $normalizedClass = $this->normalizeClassName($className);
+        $data['myClassName'] = $className;
+        $data['myDailySchedules'] = $normalizedClass === ''
+            ? collect()
+            : $data['dailySchedules']
+                ->filter(fn ($cs) => $this->normalizeClassName($cs->class_name) === $normalizedClass)
+                ->values();
+        $data['myDailyReservations'] = $data['allReservations']
+            ->filter(fn ($res) => (int) $res->requester_id === (int) Auth::id()
+                && in_array($res->status, Reservation::occupiedStatuses(), true)
+                && $res->reservation_date === $data['selectedDate'])
+            ->sortBy('start_time')
+            ->values();
+
         return view('roles.mahasiswa', $data);
+    }
+
+    /**
+     * Samakan penulisan kelas (TI-5C, TI5C, ti 5c) agar dapat dibandingkan.
+     */
+    private function normalizeClassName(?string $className): string
+    {
+        return strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $className));
     }
 
     // =========================================================================
@@ -548,6 +574,11 @@ class RoomReserveController extends Controller
     {
         $data = $this->sharedViewData($request);
         $data['tab'] = $request->query('tab', 'dashboard');
+        // BAAK hanya mengurus peminjaman ruang GKT; laboratorium TI khusus Kalab.
+        // $allReservations tetap utuh agar kalender ruangan tetap menampilkan seluruh gedung.
+        $data['baakReservations'] = $data['allReservations']
+            ->filter(fn ($res) => $res->room?->building?->name === 'GKT')
+            ->values();
         $data['lecturers'] = User::where('role', 'dosen')->orderBy('full_name')->get();
         $data['kalabUsers'] = User::where('role', 'kalab')->orderBy('full_name')->get();
         $data['students'] = User::with('pendingPasswordReset')->where('role', 'mahasiswa')->orderBy('id')->get();
@@ -588,11 +619,59 @@ class RoomReserveController extends Controller
     // =========================================================================
     // CRUD 1: MAHASISWA — PENGAJUAN PEMINJAMAN (CREATE, UPDATE, CANCEL/DELETE)
     // =========================================================================
+    /**
+     * Tolak pemesanan pada tanggal atau jam yang sudah berlalu (waktu server, WIB).
+     */
+    private function validateNotInPast(string $date, string $startTime): ?string
+    {
+        $today = now()->format('Y-m-d');
+
+        if ($date < $today) {
+            return 'Tanggal peminjaman sudah terlewat. Pilih hari ini atau tanggal setelahnya.';
+        }
+        if ($date === $today && $startTime < now()->format('H:i')) {
+            return 'Jam mulai sudah terlewat. Pilih jam mulai dari sekarang ('.now()->format('H:i').' WIB) atau setelahnya.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Tentukan penyetuju pengajuan: Kalab (Lab TI), Dosen pengampu (GKT berjadwal kuliah), atau BAAK.
+     * Bila dosen pengampu adalah peminjam itu sendiri, pengajuan diteruskan ke BAAK.
+     *
+     * @return array{0: string, 1: string, 2: int|null} [approverType, status, approverId]
+     */
+    private function resolveApprover(Room $room, string $date, string $startTime, string $endTime, int $requesterId): array
+    {
+        if ($room->building->name === 'TI') {
+            return [
+                'KALAB',
+                'MENUNGGU_KALAB',
+                $room->labManager?->user_id ?? User::where('role', 'kalab')->value('id'),
+            ];
+        }
+
+        $classSchedule = ClassSchedule::where('room_id', $room->id)
+            ->where('schedule_date', $date)
+            ->where('start_time', '<', $endTime)
+            ->where('end_time', '>', $startTime)
+            ->first();
+
+        if ($classSchedule && (int) $classSchedule->lecturer_id !== $requesterId) {
+            return ['DOSEN', 'MENUNGGU_DOSEN', $classSchedule->lecturer_id];
+        }
+
+        return ['BAAK', 'MENUNGGU_BAAK', User::where('role', 'baak')->value('id')];
+    }
+
     public function storeReservation(Request $request)
     {
+        Reservation::syncFinished();
+
         $request->validate([
             'room_id' => 'required|exists:rooms,id',
-            'reservation_date' => 'required|date',
+            'reservation_date' => 'required|date_format:Y-m-d',
             'start_time' => 'required|string',
             'end_time' => 'required|string',
             'purpose' => 'required|string|max:500',
@@ -606,6 +685,9 @@ class RoomReserveController extends Controller
 
         if ($timeErr = $this->validateOperationalTime($startTime, $endTime)) {
             return back()->with('error', $timeErr);
+        }
+        if ($pastErr = $this->validateNotInPast($date, $startTime)) {
+            return back()->with('error', $pastErr);
         }
 
         $room = Room::with(['building', 'labManager.kalab'])->findOrFail($roomId);
@@ -629,33 +711,7 @@ class RoomReserveController extends Controller
             );
         }
 
-        // Routing Persetujuan Cerdas
-        $approverId = null;
-        $approverType = 'BAAK';
-        $status = 'MENUNGGU_BAAK';
-
-        if ($room->building->name === 'TI') {
-            $approverType = 'KALAB';
-            $status = 'MENUNGGU_KALAB';
-            $approverId = $room->labManager?->user_id ?? User::where('role', 'kalab')->value('id');
-        } else {
-            $classSchedule = ClassSchedule::with('lecturer')
-                ->where('room_id', $roomId)
-                ->where('schedule_date', $date)
-                ->where('start_time', '<', $endTime)
-                ->where('end_time', '>', $startTime)
-                ->first();
-
-            if ($classSchedule) {
-                $approverType = 'DOSEN';
-                $status = 'MENUNGGU_DOSEN';
-                $approverId = $classSchedule->lecturer_id;
-            } else {
-                $approverType = 'BAAK';
-                $status = 'MENUNGGU_BAAK';
-                $approverId = User::where('role', 'baak')->value('id');
-            }
-        }
+        [$approverType, $status, $approverId] = $this->resolveApprover($room, $date, $startTime, $endTime, (int) Auth::id());
 
         DB::transaction(function () use ($room, $date, $startTime, $endTime, $purpose, $status, $approverId, $approverType) {
             $res = Reservation::create([
@@ -690,6 +746,8 @@ class RoomReserveController extends Controller
 
     public function updateReservation(Request $request, $id)
     {
+        Reservation::syncFinished();
+
         $reservation = Reservation::where('id', $id)
             ->where('requester_id', Auth::id())
             ->firstOrFail();
@@ -700,7 +758,7 @@ class RoomReserveController extends Controller
 
         $request->validate([
             'room_id' => 'required|exists:rooms,id',
-            'reservation_date' => 'required|date',
+            'reservation_date' => 'required|date_format:Y-m-d',
             'start_time' => 'required|string',
             'end_time' => 'required|string',
             'purpose' => 'required|string|max:500',
@@ -714,6 +772,9 @@ class RoomReserveController extends Controller
 
         if ($timeErr = $this->validateOperationalTime($startTime, $endTime)) {
             return back()->with('error', $timeErr);
+        }
+        if ($pastErr = $this->validateNotInPast($date, $startTime)) {
+            return back()->with('error', $pastErr);
         }
 
         $conflict = Reservation::where('room_id', $roomId)
@@ -730,27 +791,7 @@ class RoomReserveController extends Controller
 
         $room = Room::with(['building', 'labManager.kalab'])->findOrFail($roomId);
 
-        if ($room->building->name === 'TI') {
-            $approverType = 'KALAB';
-            $status = 'MENUNGGU_KALAB';
-            $approverId = $room->labManager?->user_id ?? User::where('role', 'kalab')->value('id');
-        } else {
-            $classSchedule = ClassSchedule::where('room_id', $roomId)
-                ->where('schedule_date', $date)
-                ->where('start_time', '<', $endTime)
-                ->where('end_time', '>', $startTime)
-                ->first();
-
-            if ($classSchedule) {
-                $approverType = 'DOSEN';
-                $status = 'MENUNGGU_DOSEN';
-                $approverId = $classSchedule->lecturer_id;
-            } else {
-                $approverType = 'BAAK';
-                $status = 'MENUNGGU_BAAK';
-                $approverId = User::where('role', 'baak')->value('id');
-            }
-        }
+        [$approverType, $status, $approverId] = $this->resolveApprover($room, $date, $startTime, $endTime, (int) Auth::id());
 
         DB::transaction(function () use ($reservation, $room, $date, $startTime, $endTime, $purpose, $status, $approverId, $approverType) {
             $reservation->update([
@@ -784,29 +825,83 @@ class RoomReserveController extends Controller
 
     public function destroyReservation($id)
     {
+        Reservation::syncFinished();
+
         $reservation = Reservation::where('id', $id)
             ->where('requester_id', Auth::id())
             ->firstOrFail();
 
-        if (! str_starts_with($reservation->status, 'MENUNGGU')) {
-            return back()->with('error', 'Hanya pengajuan dengan status MENUNGGU yang dapat dibatalkan.');
+        // Pengajuan yang belum diputuskan: dihapus bersih seperti semula.
+        if (str_starts_with($reservation->status, 'MENUNGGU')) {
+            DB::transaction(function () use ($reservation) {
+                $resId = $reservation->id;
+                $reservation->approval()->delete();
+                $reservation->delete();
+
+                AuditLog::create([
+                    'user_id' => Auth::id(),
+                    'action' => "CANCEL_RESERVATION (#RR-{$resId})",
+                    'entity' => 'RESERVATIONS',
+                    'entity_id' => $resId,
+                    'created_at' => now(),
+                ]);
+            });
+
+            return back()->with('success', 'Pengajuan peminjaman berhasil dibatalkan.');
+        }
+
+        // Peminjaman yang sudah disetujui (ruang GKT maupun Lab TI): dapat dibatalkan selama belum dimulai.
+        if ($reservation->status === 'DISETUJUI') {
+            if ($reservation->hasStarted()) {
+                return back()->with('error', 'Peminjaman sudah dimulai dan tidak dapat dibatalkan. Gunakan tombol Selesai.');
+            }
+
+            DB::transaction(function () use ($reservation) {
+                $reservation->update(['status' => 'DIBATALKAN']);
+
+                AuditLog::create([
+                    'user_id' => Auth::id(),
+                    'action' => "CANCEL_APPROVED_RESERVATION (#RR-{$reservation->id})",
+                    'entity' => 'RESERVATIONS',
+                    'entity_id' => $reservation->id,
+                    'created_at' => now(),
+                ]);
+            });
+
+            return back()->with('success', "Peminjaman #RR-{$reservation->id} berhasil dibatalkan dan ruangan kembali tersedia.");
+        }
+
+        return back()->with('error', 'Peminjaman dengan status ini tidak dapat dibatalkan.');
+    }
+
+    public function finishReservation($id)
+    {
+        Reservation::syncFinished();
+
+        $reservation = Reservation::where('id', $id)
+            ->where('requester_id', Auth::id())
+            ->firstOrFail();
+
+        if ($reservation->status !== 'DISETUJUI' || ! $reservation->isInProgress()) {
+            return back()->with('error', 'Hanya peminjaman yang sedang berlangsung yang dapat diselesaikan.');
         }
 
         DB::transaction(function () use ($reservation) {
-            $resId = $reservation->id;
-            $reservation->approval()->delete();
-            $reservation->delete();
+            $reservation->update([
+                'status' => 'SELESAI',
+                'end_time' => now()->format('H:i'),
+            ]);
 
             AuditLog::create([
                 'user_id' => Auth::id(),
-                'action' => "CANCEL_RESERVATION (#RR-{$resId})",
+                'action' => "FINISH_RESERVATION (#RR-{$reservation->id})",
                 'entity' => 'RESERVATIONS',
-                'entity_id' => $resId,
+                'entity_id' => $reservation->id,
                 'created_at' => now(),
             ]);
         });
 
-        return back()->with('success', 'Pengajuan peminjaman berhasil dibatalkan.');
+        return back()->with('success', "Peminjaman #RR-{$reservation->id} diselesaikan. Ruangan kini tersedia kembali.");
     }
 
     // =========================================================================
@@ -814,6 +909,8 @@ class RoomReserveController extends Controller
     // =========================================================================
     public function decideReservation(Request $request)
     {
+        Reservation::syncFinished();
+
         $request->validate([
             'reservation_id' => 'required|exists:reservations,id',
             'decision' => 'required|in:DISETUJUI,DITOLAK',
@@ -827,8 +924,12 @@ class RoomReserveController extends Controller
             return back()->with('error', 'Validasi Gagal: Pemberi persetujuan WAJIB menulis alasan jika menolak peminjaman!');
         }
 
-        $reservation = Reservation::with(['room', 'approval'])->findOrFail((int) $request->input('reservation_id'));
+        $reservation = Reservation::with(['room.building', 'approval'])->findOrFail((int) $request->input('reservation_id'));
         $user = Auth::user();
+
+        if (! str_starts_with($reservation->status, 'MENUNGGU')) {
+            return back()->with('error', 'Pengajuan ini sudah diputuskan atau tidak lagi menunggu persetujuan.');
+        }
 
         // Verifikasi RBAC
         if ($user->role === 'dosen') {
@@ -839,9 +940,19 @@ class RoomReserveController extends Controller
             if ($reservation->approval?->approver_type !== 'KALAB' || (int) $reservation->approval?->approver_id !== (int) $user->id) {
                 return back()->with('error', 'Akses Ditolak (RBAC): Kalab hanya dapat memproses peminjaman laboratorium yang dikelolanya.');
             }
+        } elseif ($user->role === 'baak') {
+            if ($reservation->room?->building?->name !== 'GKT') {
+                return back()->with('error', 'Akses Ditolak (RBAC): BAAK hanya mengurus peminjaman ruang GKT. Peminjaman Laboratorium TI khusus Kepala Laboratorium.');
+            }
         }
 
         if ($decision === 'DISETUJUI') {
+            $today = now()->format('Y-m-d');
+            if ($reservation->reservation_date < $today
+                || ($reservation->reservation_date === $today && $reservation->end_time <= now()->format('H:i'))) {
+                return back()->with('error', 'Tidak dapat disetujui karena jadwal peminjaman sudah terlewat. Silakan tolak pengajuan ini.');
+            }
+
             $conflict = Reservation::where('room_id', $reservation->room_id)
                 ->where('reservation_date', $reservation->reservation_date)
                 ->where('status', 'DISETUJUI')
@@ -1257,13 +1368,20 @@ class RoomReserveController extends Controller
         $room = Room::findOrFail($id);
 
         $request->validate([
+            'room_code' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('rooms', 'room_code')->ignore($room->id)],
             'room_name' => 'required|string|max:150',
             'room_type' => 'required|string|max:100',
             'capacity' => 'required|integer|min:1',
             'status' => 'required|in:available,maintenance',
         ]);
 
-        $room->update($request->only(['room_name', 'room_type', 'capacity', 'status']));
+        $room->update([
+            'room_code' => $request->filled('room_code') ? strtoupper(trim($request->input('room_code'))) : $room->room_code,
+            'room_name' => trim($request->input('room_name')),
+            'room_type' => trim($request->input('room_type')),
+            'capacity' => (int) $request->input('capacity'),
+            'status' => $request->input('status'),
+        ]);
 
         AuditLog::create([
             'user_id' => Auth::id(),
@@ -1331,6 +1449,7 @@ class RoomReserveController extends Controller
             'full_name' => 'required|string|max:120',
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string|max:30',
+            'class_name' => 'nullable|string|max:60',
             'password' => 'required|string|min:4',
         ]);
 
@@ -1338,6 +1457,7 @@ class RoomReserveController extends Controller
             'full_name' => trim($request->input('full_name')),
             'email' => trim($request->input('email')),
             'phone' => $request->filled('phone') ? trim($request->input('phone')) : null,
+            'class_name' => $request->filled('class_name') ? trim($request->input('class_name')) : null,
             'password_hash' => Hash::make($request->input('password')),
             'role' => 'mahasiswa',
             'status' => 'active',
@@ -1361,6 +1481,7 @@ class RoomReserveController extends Controller
 
         $request->validate([
             'full_name' => 'required|string|max:120',
+            'class_name' => 'nullable|string|max:60',
             'status' => 'required|in:active,inactive',
         ]);
 
@@ -1368,6 +1489,7 @@ class RoomReserveController extends Controller
         // Email, Nomor HP Terdaftar, dan Kata Sandi DIKUNCI di form Edit Akun agar tidak dapat dimanipulasi.
         $student->update([
             'full_name' => trim($request->input('full_name')),
+            'class_name' => $request->filled('class_name') ? trim($request->input('class_name')) : null,
             'status' => $request->input('status'),
         ]);
 
@@ -1738,6 +1860,29 @@ class RoomReserveController extends Controller
             ->first();
 
         return view('profile', $data);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $request->validate([
+            'full_name' => 'required|string|max:120',
+        ], [
+            'full_name.required' => 'Nama lengkap wajib diisi.',
+            'full_name.max' => 'Nama lengkap maksimal 120 karakter.',
+        ]);
+
+        $user = Auth::user();
+        $user->update(['full_name' => trim($request->input('full_name'))]);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'action' => "UPDATE_PROFILE ({$user->email})",
+            'entity' => 'USERS',
+            'entity_id' => $user->id,
+            'created_at' => now(),
+        ]);
+
+        return back()->with('success', 'Profil Anda berhasil diperbarui.');
     }
 
     public function updateProfileAvatar(Request $request)

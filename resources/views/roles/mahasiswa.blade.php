@@ -38,7 +38,7 @@
             <div>
                 <div class="stat-label">Disetujui</div>
                 <div class="stat-value">
-                    {{ $myReservations->where('status', 'DISETUJUI')->count() }}
+                    {{ $myReservations->whereIn('status', ['DISETUJUI', 'SELESAI'])->count() }}
                 </div>
             </div>
             <div class="stat-icon" aria-hidden="true">
@@ -92,7 +92,7 @@
         <div class="card">
             <div class="card-header" style="flex-wrap:wrap; gap:8px;">
                 <div>
-                    <div class="card-title">Jadwal Kuliah GKT &amp; Lab</div>
+                    <div class="card-title">Jadwal Kelas Saya{{ !empty($myClassName) ? ' · '.$myClassName : '' }}</div>
                     <div class="card-subtitle">
                         Tanggal <strong>{{ $selectedDate }}</strong> @if($isToday) · Hari Ini @endif
                     </div>
@@ -106,7 +106,24 @@
                 </form>
             </div>
             <div class="card-body">
-                @forelse($dailySchedules as $cs)
+                @if(empty($myClassName))
+                    <div class="info-callout is-blue" style="margin-bottom:10px;">
+                        Kelas akun Anda belum diatur oleh BAAK, sehingga jadwal perkuliahan belum dapat dicocokkan. Hubungi BAAK untuk mengisi kelas Anda (contoh: TI-5C).
+                    </div>
+                @endif
+
+                @foreach($myDailyReservations as $res)
+                    <div class="mini-schedule-card">
+                        <div class="mini-schedule-head">
+                            <span class="room-code-chip {{ $res->room?->building?->name === 'TI' ? 'is-ti' : 'is-gkt' }}">{{ $res->room?->room_code }}</span>
+                            <span class="mini-schedule-time">{{ $res->start_time }}–{{ $res->end_time }} WIB</span>
+                        </div>
+                        <div class="mini-schedule-title">Peminjaman Saya · {{ $res->purpose }}</div>
+                        <div class="mini-schedule-sub">{{ $res->status === 'SELESAI' ? 'Selesai' : 'Disetujui' }} · #RR-{{ $res->id }}</div>
+                    </div>
+                @endforeach
+
+                @foreach($myDailySchedules as $cs)
                     <div class="mini-schedule-card">
                         <div class="mini-schedule-head">
                             <span class="room-code-chip {{ $cs->room->building->name === 'TI' ? 'is-ti' : 'is-gkt' }}">{{ $cs->room->room_code }}</span>
@@ -117,14 +134,16 @@
                         </div>
                         <div class="mini-schedule-sub">{{ $cs->lecturer->full_name }}</div>
                     </div>
-                @empty
+                @endforeach
+
+                @if($myDailySchedules->isEmpty() && $myDailyReservations->isEmpty())
                     <div class="empty-state">
                         <div class="empty-state-icon" aria-hidden="true">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                         </div>
-                        <p class="empty-state-text">Tidak ada jadwal perkuliahan pada tanggal {{ $selectedDate }}.</p>
+                        <p class="empty-state-text">Tidak ada jadwal kuliah kelas Anda maupun peminjaman pada tanggal {{ $selectedDate }}.</p>
                     </div>
-                @endforelse
+                @endif
             </div>
         </div>
     </div>
@@ -162,7 +181,7 @@
             <div class="form-row-3 form-group">
                 <div>
                     <label class="form-label">Tanggal</label>
-                    <input type="date" name="reservation_date" id="edit-modal-date" required class="form-control">
+                    <input type="date" name="reservation_date" id="edit-modal-date" min="{{ date('Y-m-d') }}" required class="form-control">
                 </div>
                 <div>
                     <label class="form-label">Jam Mulai</label>
