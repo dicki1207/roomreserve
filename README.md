@@ -1,58 +1,149 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# RoomReserve
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web **Sistem Peminjaman Ruangan Gedung GKT & Laboratorium Gedung TI** berbasis **Laravel 13**, **PHP 8.3-FPM**, **Nginx**, dan **MySQL 8.0**, dilengkapi konfigurasi **Docker Compose** dan **Kubernetes (`k8s/`)**.
 
-## About Laravel
+## Fitur & Role (RBAC)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Mahasiswa / Organisasi (`/mahasiswa`):** Ajukan, edit, batalkan, dan selesaikan peminjaman ruang GKT & Lab TI; pantau jadwal kelas sendiri dan kalender ruangan.
+- **Dosen Pengampu (`/dosen`):** Setujui/tolak peminjaman ruang GKT yang beririsan dengan jadwal mengajar, serta ajukan peminjaman ruangan sendiri.
+- **Kepala Laboratorium / Kalab (`/kalab`):** Setujui/tolak peminjaman Laboratorium Gedung TI yang dikelola.
+- **BAAK (`/baak`):** Setujui/tolak peminjaman ruang GKT, kelola jadwal kuliah, master ruangan, dan akun mahasiswa (termasuk relasi kelas).
+- **Admin Sistem (`/admin`):** Kelola akun staf (Dosen, Kalab, BAAK) dan lihat log aktivitas sistem.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### Akun Demo (Seeder Otomatis)
+Seluruh akun seeder menggunakan kata sandi default: `password123`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Role | Email |
+| :--- | :--- |
+| Mahasiswa (Komting TI-5A) | `mahasiswa@roomreserve.ac.id` |
+| Dosen Pengampu | `zuliarefendi@roomreserve.ac.id` |
+| Kepala Laboratorium | `kasmawi@roomreserve.ac.id` |
+| BAAK | `baak@roomreserve.ac.id` |
+| Admin Sistem | `admin@roomreserve.ac.id` |
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Prasyarat
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **Git**
+- **Docker Desktop** (Windows dengan WSL2 / macOS / Linux)
+- *(Untuk mode Kubernetes)* Aktifkan **Docker Desktop → Settings → Kubernetes → Enable Kubernetes** (disarankan memilih metode provisioning **`kubeadm`** untuk RAM 4 GB).
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+> **Catatan:** Pilih salah satu mode (Docker Compose **atau** Kubernetes) agar penggunaan RAM tetap ringan. Database keduanya terpisah (volume `mysql_data` vs PVC `mysql-pvc`).
 
-## Agentic Development
+---
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Opsi 1: Menjalankan dengan Docker Compose
 
-```bash
-composer require laravel/boost --dev
+Cocok untuk pengembangan harian karena perubahan kode lokal langsung terlihat.
 
-php artisan boost:install
+### 1. Clone & Siapkan `.env`
+```powershell
+git clone https://github.com/dicki1207/roomreserve.git
+cd roomreserve
+Copy-Item .env.example .env
+```
+Buka `.env`, pastikan konfigurasi database MySQL sudah diisi:
+
+
+### 2. Build & Jalankan Container
+```powershell
+docker compose up -d --build
+```
+Migrasi database dan seeder akun/ruangan berjalan otomatis saat container pertama kali menyala.
+
+### 3. Akses Layanan (Docker Compose)
+- **Website RoomReserve:** `http://127.0.0.1:8088`
+- **phpMyAdmin:** `http://127.0.0.1:8081`
+
+### 4. Perintah Harian Docker Compose
+```powershell
+docker compose ps          # Cek status 4 container
+docker compose stop        # Matikan sementara (data tetap aman)
+docker compose start       # Nyalakan kembali
+docker compose down        # Hapus container & network (data volume tetap aman)
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## Opsi 2: Menjalankan dengan Kubernetes (`k8s/`)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 1. Clone / Pull Repository
+```powershell
+git clone https://github.com/dicki1207/roomreserve.git
+cd roomreserve
+```
 
-## Code of Conduct
+### 2. Buat File Secret Lokal (Tidak Ter-push ke Git)
+File `k8s/02-secret.yaml` masuk `.gitignore` demi keamanan. Buat dari template:
+```powershell
+Copy-Item k8s\02-secret.yaml.example k8s\02-secret.yaml
+```
+Buka `k8s/02-secret.yaml` lalu isi `APP_KEY`, `DB_USERNAME`, `DB_PASSWORD`, dan `DB_ROOT_PASSWORD` (samakan dengan `.env` lokal Anda).
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 3. Build Image & Deploy ke Kubernetes
+Pastikan `kubectl get nodes` sudah berstatus `Ready`, lalu jalankan:
+```powershell
+docker build -t roomreserve-app:v1 .
+kubectl apply -f k8s/
+```
 
-## Security Vulnerabilities
+### 4. Pantau Status Pod hingga `Running`
+```powershell
+kubectl get all,pvc,hpa -n roomreserve
+```
+Tunggu hingga seluruh Pod siap (`mysql` `1/1`, `phpmyadmin` `1/1`, `roomreserve-web` `2/2`).
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 5. Akses Layanan (Kubernetes)
+- **Website RoomReserve:** `http://127.0.0.1:30088`
+- **phpMyAdmin:** `http://127.0.0.1:30081`
 
-## License
+### 6. Perintah Harian Kubernetes
+```powershell
+# Matikan sementara untuk hemat RAM (data DB di PVC tetap aman)
+kubectl scale deployment mysql roomreserve-web phpmyadmin --replicas=0 -n roomreserve
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+# Nyalakan kembali
+kubectl scale deployment mysql roomreserve-web phpmyadmin --replicas=1 -n roomreserve
+
+# Uji scaling replika aplikasi (demo)
+kubectl scale deployment roomreserve-web --replicas=2 -n roomreserve
+
+# Update setelah git pull / perubahan kode
+git pull origin main
+docker build -t roomreserve-app:v1 .
+kubectl apply -f k8s/
+kubectl rollout restart deployment/roomreserve-web -n roomreserve
+
+# Hapus total seluruh resource RoomReserve (termasuk PVC/data)
+kubectl delete namespace roomreserve
+```
+
+---
+
+## Struktur Konfigurasi Container & Orkestrasi
+
+```text
+roomreserve/
+├── Dockerfile                 # Image PHP 8.3-FPM Alpine + Composer + OPcache
+├── docker-compose.yml         # Orkestrasi lokal (app, nginx, mysql, phpmyadmin)
+├── .dockerignore              # Filter file yang tidak ikut masuk image
+├── docker/
+│   ├── entrypoint.sh          # Auto wait-MySQL, migrate, & seed awal
+│   ├── nginx/default.conf     # Konfigurasi Nginx untuk Docker Compose
+│   └── php/custom.ini         # Timezone Asia/Jakarta & optimasi OPcache
+└── k8s/
+    ├── 00-namespace.yaml      # Namespace roomreserve
+    ├── 01-configmap.yaml      # Env non-rahasia & Nginx sidecar config
+    ├── 02-secret.yaml.example # Template Secret (salin ke 02-secret.yaml)
+    ├── 03-pvc.yaml            # PersistentVolumeClaim MySQL & storage Laravel
+    ├── 04-mysql.yaml          # Deployment & ClusterIP Service MySQL 8.0
+    ├── 05-app-web.yaml        # Deployment (initContainer + app + nginx) & NodePort 30088
+    ├── 06-phpmyadmin.yaml     # Deployment & NodePort 30081 phpMyAdmin
+    └── 07-hpa.yaml            # HorizontalPodAutoscaler (1–3 replika)
+```
+
+## Keamanan
+
+- File `.env` dan `k8s/02-secret.yaml` sudah tercantum di `.gitignore` agar kredensial tidak pernah ikut ter-push ke GitHub.
+- Untuk deploy ke server produksi, gunakan password kuat, HTTPS/Ingress TLS, dan secret manager eksternal.

@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phpmyadmin
+  namespace: roomreserve
+  labels:
+    app: phpmyadmin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phpmyadmin
+  template:
+    metadata:
+      labels:
+        app: phpmyadmin
+    spec:
+      containers:
+        - name: phpmyadmin
+          image: phpmyadmin:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+              name: http
+          env:
+            - name: PMA_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: roomreserve-config
+                  key: DB_HOST
+            - name: PMA_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: roomreserve-config
+                  key: DB_PORT
+            - name: PMA_USER
+              valueFrom:
+                secretKeyRef:
+                  name: roomreserve-secret
+                  key: DB_USERNAME
+            - name: PMA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: roomreserve-secret
+                  key: DB_PASSWORD
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phpmyadmin
+  namespace: roomreserve
+spec:
+  type: NodePort
+  selector:
+    app: phpmyadmin
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30081
+      name: http

@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: roomreserve
+  labels:
+    app.kubernetes.io/name: roomreserve

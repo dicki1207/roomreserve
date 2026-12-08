@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: roomreserve-config
+  namespace: roomreserve
+data:
+  APP_NAME: "RoomReserve"
+  APP_ENV: "local"
+  APP_DEBUG: "true"
+  APP_URL: "http://127.0.0.1:30088"
+  TZ: "Asia/Jakarta"
+  DB_CONNECTION: "mysql"
+  DB_HOST: "mysql"
+  DB_PORT: "3306"
+  DB_DATABASE: "roomreserve"
+  SESSION_DRIVER: "database"
+  CACHE_STORE: "database"
+  QUEUE_CONNECTION: "database"
+  LOG_CHANNEL: "stderr"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: roomreserve-nginx-config
+  namespace: roomreserve
+data:
+  default.conf: |
+    server {
+        listen 80;
+        server_name localhost;
+
+        root /var/www/html/public;
+        index index.php index.html;
+
+        charset utf-8;
+        client_max_body_size 8M;
+
+        location ~* \.(css|js|jpg|jpeg|png|gif|ico|svg|webp|woff|woff2|ttf)$ {
+            expires 7d;
+            access_log off;
+            add_header Cache-Control "public";
+            try_files $uri =404;
+        }
+
+        location / {
+            try_files $uri $uri/ /index.php?$query_string;
+        }
+
+        location = /favicon.ico { access_log off; log_not_found off; }
+        location = /robots.txt  { access_log off; log_not_found off; }
+
+        error_page 404 /index.php;
+
+        location ~ \.php$ {
+            try_files $uri =404;
+            fastcgi_split_path_info ^(.+\.php)(/.+)$;
+            # Dalam pola sidecar K8s, container app (PHP-FPM) & nginx berada di 1 Pod yang sama
+            fastcgi_pass 127.0.0.1:9000;
+            fastcgi_index index.php;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            fastcgi_param PATH_INFO $fastcgi_path_info;
+            fastcgi_read_timeout 60s;
+            fastcgi_buffers 16 16k;
+            fastcgi_buffer_size 32k;
+        }
+
+        location ~ /\.(?!well-known).* {
+            deny all;
+        }
+    }
